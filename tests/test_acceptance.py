@@ -59,6 +59,16 @@ class AcceptanceTests(unittest.TestCase):
                 w.undo(); self.assertEqual((w.doc.elements[0].x,w.doc.elements[0].y),initial)
             finally:
                 w.saved=w.doc.dumps(); w.close()
+    def test_border_resize_edges(self):
+        with tempfile.TemporaryDirectory() as td:
+            w=Window(native_frame=False,library_root=td)
+            try:
+                w.show(); self.app.processEvents()
+                self.assertEqual(w.window_border.edges(QPoint(1,1)),Qt.Edge.LeftEdge|Qt.Edge.TopEdge)
+                self.assertEqual(w.window_border.edges(QPoint(w.width()-1,w.height()-1)),Qt.Edge.RightEdge|Qt.Edge.BottomEdge)
+                self.assertFalse(w.window_border.edges(QPoint(w.width()//2,w.height()//2)))
+            finally:
+                w.saved=w.doc.dumps(); w.close()
     def test_invalid_project_fields(self):
         for raw in ('{"schema":1,"schema":2}', '{"schema":2,"width":1,"height":1,"background":"#ffffff","elements":[{"kind":[]}],"sheet":null}', '{"schema":2,"width":1,"height":1,"background":"#ffffff","elements":[{"barcode":[]}],"sheet":null}'):
             with self.subTest(raw=raw),self.assertRaises(ValueError): Document.loads(raw)

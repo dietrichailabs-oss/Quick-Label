@@ -13,6 +13,7 @@ class TitleBar(QWidget):
         layout.addWidget(icon)
         self.title=QLabel('Quick Label  ·  Dietrich AI Labs')
         self.title.setObjectName('appTitle')
+        self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         layout.addWidget(self.title); layout.addStretch()
         for text,tip,action in [('—','Minimize',window.showMinimized),

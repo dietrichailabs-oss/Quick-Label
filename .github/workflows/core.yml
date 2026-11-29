@@ -91,7 +91,7 @@ jobs:
           & $iscc packaging/quick-label.iss
           if ($LASTEXITCODE -ne 0) { throw 'Inno compiler failed' }
           $oldSetup = (Resolve-Path (Join-Path $baseline 'packages/QuickLabel-0.1.0-dev1-Windows-x64-UNSIGNED.exe')).Path
-          $setup = (Resolve-Path 'packages/QuickLabel-0.1.0-dev2-Windows-x64-UNSIGNED.exe').Path
+          $setup = (Resolve-Path 'packages/QuickLabel-0.1.0-dev3-Windows-x64-UNSIGNED.exe').Path
           Get-FileHash $setup -Algorithm SHA256 | Format-List
           $target = Join-Path $env:RUNNER_TEMP 'QuickLabel-install'
           $fixture = Join-Path $env:RUNNER_TEMP 'ql-upgrade-fixture.json'
@@ -102,7 +102,7 @@ jobs:
           Check-Exe $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$target`"")
           Check-Exe (Join-Path $target 'QuickLabel.exe') '--smoke-test'
           Check-Exe (Join-Path $target 'QuickLabel.exe') @('--verify-upgrade-fixture',('"'+$fixture+'"'))
-          Write-Host 'Windows installed dev2: schema-1 project, template, recovery, preferences preserved'
+          Write-Host 'Windows installed dev3: schema-1 project, template, recovery, preferences preserved'
           $uninstaller = Join-Path $target 'unins000.exe'
           Check-Exe $uninstaller @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
           if (Test-Path (Join-Path $target 'QuickLabel.exe')) { throw 'Uninstall left executable' }
@@ -122,13 +122,13 @@ jobs:
           quick-label --smoke-test
           python packaging/seed_upgrade.py "$baseline" "$fixture"
           bash packaging/build_deb.sh
-          pkg='packages/quick-label_0.1.0~dev2_amd64.deb'
+          pkg='packages/quick-label_0.1.0~dev3_amd64.deb'
           sha256sum "$pkg"
           dpkg-deb -I "$pkg"
           sudo apt-get install -y "./$pkg"
           quick-label --smoke-test
           quick-label --verify-upgrade-fixture "$fixture"
-          echo 'Linux installed dev2: schema-1 project, template, recovery, preferences preserved'
+          echo 'Linux installed dev3: schema-1 project, template, recovery, preferences preserved'
           xvfb-run -a env QT_QPA_PLATFORM=xcb quick-label --smoke-test
           echo 'Linux virtual X11 desktop startup and smoke passed'
           sudo unshare --net -- runuser -u "$(id -un)" -- env QT_QPA_PLATFORM=offscreen /usr/bin/quick-label --smoke-test

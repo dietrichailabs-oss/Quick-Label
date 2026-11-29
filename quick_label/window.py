@@ -17,7 +17,7 @@ from .model import Document,Element,TEMPLATES,import_image
 from .presets import STOCK_PRESETS,design_template
 from .batch import read_csv,generate
 from .canvas import Canvas
-from .chrome import TitleBar
+from .chrome import TitleBar,WindowBorder
 from .branding import application_icon
 from .csv_ui import CsvDialog
 from .output_ui import SheetDialog,preview,print_labels
@@ -123,6 +123,7 @@ class Window(QMainWindow):
         outer=QVBoxLayout(root); outer.setContentsMargins(10,8,10,8); outer.setSpacing(9)
         if not native_frame:
             self.titlebar=TitleBar(self); outer.addWidget(self.titlebar)
+            self.window_border=WindowBorder(self,root)
         toolbar=QHBoxLayout(); toolbar.setSpacing(5); outer.addLayout(toolbar)
         for label,slot in [('New',self.new),('Open',self.open),('Save',self.save),
             ('Import CSV',self.import_csv),('Page setup',self.page_setup),('Preview',self.preview)]:
