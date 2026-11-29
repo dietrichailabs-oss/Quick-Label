@@ -26,3 +26,6 @@ Exact source 451f5ce45c947e3b7cc68c9ed8a713ded792e8e1, run https://github.com/di
 ## Dev2 upgrade checkpoint
 
 Exact source d9d1f4b9d4d27f56b4e1952cd73b6071b17657dd; https://github.com/dietrichailabs-oss/Quick-Label/actions/runs/46304260994 . Windows 30/30, Ubuntu 30/30, both package and two-version upgrade checks PASS; virtual X11 Linux smoke PASS. Windows installer SHA-256 c1b6963c138b0c430c5815f32ccf2fbb924b7ae340db2c5f9e188393e0331cef; Linux package e61e46001a5e0e5bdb210311f80cce5c632c4cdb8b2d35c0057a74dcc06b1285. Historical runner output, not retained artifacts. See issue #1 for scope limitations.
+
+## Dev3 custody checkpoint
+Exact source d4a78d02bdae04415f70371cc1e6c892cb2fc917; https://github.com/dietrichailabs-oss/Quick-Label/actions/runs/46324150920 . Windows 45/45 and Ubuntu 45/45; all package jobs and local custody staging PASS. Historical ephemeral Windows EXE 0de90bd7a97a36a8fba54ac633803d342c46c1750a270a98f54875c9ec99ca57; Windows ZIP 9b1b1856d67969ec52408be3090f84ce621a5a127b5e50c7a294d90c72de9329; Linux .deb c64646c6e8508e3e1eeee5de68f12221e1f3f0869bbf288111b0862a4189af8f. No retained binaries. Linux Qt/PySide and Shiboken wheel license candidates missing in preliminary inventory; successor source-notice collection pending. No QA_READY.

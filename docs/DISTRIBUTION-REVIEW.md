@@ -33,3 +33,11 @@ Engineering recommendation: keep the onedir distribution with replaceable shared
 - [ ] Record independent QA and Chairman publication authorization.
 
 No distribution package is cleared by this document.
+
+## Source and notice collection follow-up
+
+The exact dev3 custody run 46324150920 found wheel notice candidates for Windows Qt/PySide and Shiboken but none for those two Linux distributions. This is a concrete notice gap, not an external platform approval issue. Successor inventory scans declared in-package notice files as well as dist-info. Build-time `packaging/qt_sources.py` verifies Qt/PySide/Shiboken 6.12.0, downloads the official Qt-base and Qt-for-Python source tarballs (pinned size and SHA-256 from official mirror metadata), and copies only top-level upstream license texts and a source manifest to the notices directory consumed by both installers. The frozen inventory prints actual Qt library names for further module review. This does not establish the complete set of corresponding sources or certify every bundled native dependency.
+
+Source metadata: https://download.qt.io/archive/qt/6.12/6.12.0/submodules/qtbase-everywhere-src-6.12.0.tar.xz.mirrorlist and https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.12.0-src/pyside-setup-everywhere-src-6.12.0.tar.xz.mirrorlist . Retain the exact upstream archives on authorized storage for final source provision; hosted runner copies are temporary. Add all additional modules actually present (including QtSvg) before distribution. No runtime network request is added.
+
+Security review note: Qt lists CVE-2026-116337 (HTTP response handling; low severity) and CVE-2026-105924 (CBOR conversion; medium severity) for affected Qt versions including 6.12.0. The application does not intentionally perform HTTP requests or decode CBOR. This does not prove the entire runtime is immune. Official Qt 6.12.1 fixes are available, but matching PyPI PySide6 Essentials/Shiboken 6.12.1 wheels were not confirmed at review time. Preserve the validated baseline for now; assess affected code paths, patched build availability and regression evidence before final publication. References: https://wiki.qt.io/List_of_known_vulnerabilities_in_Qt_products and https://www.qt.io/blog/security-advisory-cve-2026-105924 .

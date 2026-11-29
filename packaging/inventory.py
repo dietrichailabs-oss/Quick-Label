@@ -29,9 +29,9 @@ def collect():
         folder.mkdir()
         license_files=[]
         for entry in dist.files or ():
-            # Wheel metadata only; never copy arbitrary developer machine files.
+            # Inspect declared wheel entries only (including in-package license directories).
             parts=entry.parts
-            if not any(part.endswith('.dist-info') for part in parts): continue
+            if any(part in ('..','.') for part in parts) or entry.is_absolute(): continue
             if not (any(part.lower()=='licenses' for part in parts) or
                     re.match(r'(?i)^(license|copying|notice|copyright)',entry.name)): continue
             source=Path(dist.locate_file(entry))
@@ -62,6 +62,8 @@ def frozen():
     if not files: raise RuntimeError('No frozen files')
     (BUILD/'frozen-file-inventory.json').write_text(json.dumps(files,indent=2)+'\n',encoding='utf-8')
     print('Frozen file inventory:',len(files),'files; bytes:',sum(x['bytes'] for x in files))
+    qt_names=sorted({Path(x['path']).name for x in files if re.match(r'(?i)^(lib)?qt6',Path(x['path']).name)})
+    print('Frozen Qt library names:',json.dumps(qt_names))
 if __name__=='__main__':
     if sys.argv[1:]==['collect']: collect()
     elif sys.argv[1:]==['frozen']: frozen()

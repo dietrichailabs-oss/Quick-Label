@@ -72,6 +72,10 @@ jobs:
           python -m pip install --no-deps .
       - name: Collect exact dependency metadata and notices
         run: python packaging/inventory.py collect
+      - name: Verify upstream Qt source archives and include notices
+        timeout-minutes: 5
+        shell: bash
+        run: python packaging/qt_sources.py --source-dir "$RUNNER_TEMP/ql-upstream-sources"
       - run: python packaging/build_frozen.py
       - run: python packaging/inventory.py frozen
       - name: Windows frozen and installed executable smoke
