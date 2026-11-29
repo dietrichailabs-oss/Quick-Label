@@ -20,6 +20,7 @@ def main():
         try:
             w.show(); app.processEvents()
             assert not w.windowIcon().isNull()
+            assert w.minimumSizeHint().width() <= 1000, 'Toolbar minimum size exceeds target'
             d=inventory_sample()
             d.save(root/'sample.qlabel')
             assert Document.open(root/'sample.qlabel').dumps()==d.dumps()

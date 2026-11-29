@@ -218,7 +218,13 @@ def paint_device(device,sheet,pages,progress=None):
                 p.scale(device.logicalDpiX()/25.4,device.logicalDpiY()/25.4)
                 paint_page(p,sheet,page)
             finally: p.restore()
-    finally: p.end()
+    finally:
+        ended=p.end()
+    if not ended: raise OSError('Output device could not complete the job')
+    if hasattr(device,'printerState'):
+        from PySide6.QtPrintSupport import QPrinter
+        if device.printerState() in (QPrinter.PrinterState.Error,QPrinter.PrinterState.Aborted):
+            raise OSError('Printer reported a failed or aborted job')
 
 def raster_page(sheet,page,dpi):
     if not 36<=dpi<=1200: raise ValueError('Resolution must be 36–1200 DPI')

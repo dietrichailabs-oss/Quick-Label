@@ -123,17 +123,19 @@ class Window(QMainWindow):
         outer=QVBoxLayout(root); outer.setContentsMargins(10,8,10,8); outer.setSpacing(9)
         if not native_frame:
             self.titlebar=TitleBar(self); outer.addWidget(self.titlebar)
-        toolbar=QHBoxLayout(); outer.addLayout(toolbar)
+        toolbar=QHBoxLayout(); toolbar.setSpacing(5); outer.addLayout(toolbar)
         for label,slot in [('New',self.new),('Open',self.open),('Save',self.save),
-            ('Save As',self.save_as),('Import CSV',self.import_csv),('Export PDF',self.pdf),
-            ('Export PNG',self.png),('Page setup',self.page_setup),('Preview',self.preview)]:
+            ('Import CSV',self.import_csv),('Page setup',self.page_setup),('Preview',self.preview)]:
             toolbar.addWidget(button(label,slot))
+        export=QToolButton(); export.setText('Export ▾'); export.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        export_menu=QMenu(export); export.setMenu(export_menu); toolbar.addWidget(export)
+        export_menu.addAction('PDF',self.pdf); export_menu.addAction('PNG',self.png)
         toolbar.addStretch()
         toolbar.addWidget(button('Print',self.print,True))
         toolbar.addWidget(button('Theme',self.toggle_theme))
         extras=QToolButton(); extras.setText('More ▾'); extras.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu=QMenu(extras); extras.setMenu(menu); toolbar.addWidget(extras)
-        for name,slot in [('Recent projects',self.recent_projects),('Save as custom template',self.save_template),
+        for name,slot in [('Save As',self.save_as),('Recent projects',self.recent_projects),('Save as custom template',self.save_template),
                           ('Manage custom templates',self.template_library),('Recover unsaved work',self.recover),
                           ('Calibration sheet preview',self.calibration_preview),('Export calibration PDF',self.calibration_pdf),
                           ('Print calibration sheet',self.calibration_print)]:
@@ -194,7 +196,7 @@ class Window(QMainWindow):
         ef.addRow(button('Apply element settings',self.apply_element,True))
         rp.addWidget(self.element_panel)
         rp.addWidget(heading('BATCH & COPIES'))
-        self.csv_label=QLabel('No CSV loaded'); self.csv_label.setWordWrap(True); rp.addWidget(self.csv_label)
+        self.csv_label=QLabel('No CSV loaded'); self.csv_label.setTextFormat(Qt.TextFormat.PlainText); self.csv_label.setWordWrap(True); rp.addWidget(self.csv_label)
         row=QHBoxLayout(); row.addWidget(button('Records',self.choose_records)); row.addWidget(button('Clear CSV',self.clear_csv)); rp.addLayout(row)
         form=QFormLayout(); rp.addLayout(form)
         self.field=QComboBox(); self.field.addItem('Sequence {{#}}','#'); form.addRow('CSV field',self.field)

@@ -25,6 +25,8 @@ DisableProgramGroupPage=yes
 
 [Files]
 Source: "..\dist\QuickLabel\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\runtime-metadata.json"; DestDir: "{app}\notices"; Flags: ignoreversion
+Source: "..\build\third-party-notices\*"; DestDir: "{app}\notices\third-party"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\Quick Label"; Filename: "{app}\QuickLabel.exe"

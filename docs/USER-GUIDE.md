@@ -7,7 +7,7 @@ Quick Label is an offline label designer. This guide describes the current engin
 1. Select New, choose a built-in design from Templates or set custom width and height.
 2. Select Text, Barcode, QR code, Image, Rectangle, Circle or Line to add an element.
 3. Drag an element or its resize handle. Select an element in the layer list to edit precise measurements, rotation, fonts, colors and content in the properties panel. Apply the settings. Use the layer order controls, Undo and Redo.
-4. Save your project as a .qlabel file. Use Save As to keep an earlier version. A project embeds its imported image data, label design and page layout. Imported images and CSV files are not overwritten by the import process.
+4. Save your project as a .qlabel file. Use More > Save As to keep an earlier version. A project embeds its imported image data, label design and page layout. Imported images and CSV files are not overwritten by the import process.
 
 ## Use label sheets and printers
 
@@ -27,7 +27,7 @@ Save your table as UTF-8 CSV with unique column headings. Import CSV, select row
 
 ## Export and reuse
 
-Export PDF creates pages at the configured paper size; PNG supports a single selected label at a chosen DPI. More > Save as custom template stores a reusable copy locally. Manage custom templates allows import, export, use and deletion. Recent projects are local references. Recovery saves changed, applied project data periodically and can recover a separate copy. Pending property edits not yet applied are not captured. Use explicit Save for important work.
+Use the Export menu. PDF creates pages at the configured paper size; PNG supports a single generated label at a chosen DPI. More > Save as custom template stores a reusable copy locally. Manage custom templates allows import, export, use and deletion. Recent projects are local references. Recovery saves changed, applied project data periodically and can recover a separate copy. Pending property edits not yet applied are not captured. Use explicit Save for important work.
 
 Schema 1 files open in the new schema 2 application without modifying their original file. Saving writes schema 2. Back up projects before upgrading; older builds cannot open schema 2.
 

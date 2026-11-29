@@ -14,6 +14,8 @@ install -m 644 packaging/quick-label.desktop "$stage/usr/share/applications/quic
 install -m 644 packaging/quick-label.svg "$stage/usr/share/icons/hicolor/scalable/apps/quick-label.svg"
 install -m 644 docs/PACKAGING.md "$stage/usr/share/doc/quick-label/README"
 install -m 644 build/runtime-inventory.txt "$stage/usr/share/doc/quick-label/runtime-inventory.txt"
+install -m 644 build/runtime-metadata.json "$stage/usr/share/doc/quick-label/runtime-metadata.json"
+cp -a build/third-party-notices "$stage/usr/share/doc/quick-label/third-party-notices"
 cat > "$stage/usr/bin/quick-label" <<'EOF'
 #!/bin/sh
 exec /opt/quick-label/QuickLabel "$@"

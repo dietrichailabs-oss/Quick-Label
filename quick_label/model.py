@@ -10,6 +10,13 @@ from .layout import Sheet
 MAX_PROJECT = 32 * 1024 * 1024
 MAX_IMAGE = 8 * 1024 * 1024
 MAX_PIXELS = 16_000_000
+
+def unique_object(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result: raise ValueError('Duplicate project field')
+        result[key]=value
+    return result
 KINDS = {'text', 'image', 'barcode', 'qr', 'rectangle', 'circle', 'line'}
 FORMATS = {'Code128', 'Code39', 'UPC-A', 'EAN-13', 'EAN-8'}
 COLOR = re.compile(r'#[0-9A-Fa-f]{6}\Z')
@@ -63,13 +70,13 @@ class Element:
     barcode: str = 'Code128'
     image: str = ''
     def validate(self):
-        if self.kind not in KINDS: raise ValueError('Unknown element type')
+        if not isinstance(self.kind,str) or self.kind not in KINDS: raise ValueError('Unknown element type')
         self.x=number(self.x, -1000, 1000); self.y=number(self.y,-1000,1000)
         self.width=number(self.width,0.1,1000); self.height=number(self.height,0.1,1000)
         self.rotation=number(self.rotation,-360,360); self.font_size=number(self.font_size,1,300)
         string(self.text, 32768); string(self.font,128); color(self.foreground); color(self.background)
         if any(type(v) is not bool for v in (self.bold,self.italic,self.filled)): raise ValueError('Invalid flag')
-        if self.align not in ('left','center','right') or self.barcode not in FORMATS: raise ValueError('Invalid element option')
+        if self.align not in ('left','center','right') or not isinstance(self.barcode,str) or self.barcode not in FORMATS: raise ValueError('Invalid element option')
         if self.kind == 'image':
             string(self.image, MAX_IMAGE * 2)
             try: validate_image(base64.b64decode(self.image, validate=True))
@@ -100,7 +107,9 @@ class Document:
     @classmethod
     def loads(cls, text):
         if len(text.encode('utf-8'))>MAX_PROJECT: raise ValueError('Project too large')
-        d=json.loads(text, parse_constant=lambda x: (_ for _ in ()).throw(ValueError('Invalid number')))
+        try:
+            d=json.loads(text, object_pairs_hook=unique_object, parse_constant=lambda x: (_ for _ in ()).throw(ValueError('Invalid number')))
+        except RecursionError as exc: raise ValueError('Project nesting exceeds limits') from exc
         if not isinstance(d,dict) or type(d.get('schema')) is not int or d['schema'] not in (1,2):
             raise ValueError('Unsupported project schema')
         keys={'schema','width','height','background','elements'}

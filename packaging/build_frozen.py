@@ -27,7 +27,7 @@ def main():
     command=[sys.executable,'-m','PyInstaller','--noconfirm','--clean','--onedir',
              '--name','QuickLabel','--paths',str(root),
              '--collect-submodules','reportlab.graphics.barcode',
-             '--collect-data','reportlab','--add-data',str(root/'quick_label'/'assets'/'quick-label.svg')+':quick_label/assets','--exclude-module','tkinter',
+             '--collect-data','reportlab','--exclude-module','PySide6.QtWebEngineCore','--exclude-module','PySide6.QtWebEngineWidgets','--exclude-module','PySide6.QtPdf','--exclude-module','PySide6.QtPdfWidgets','--add-data',str(root/'quick_label'/'assets'/'quick-label.svg')+':quick_label/assets','--exclude-module','tkinter',
              '--exclude-module','matplotlib','--exclude-module','numpy',
              '--exclude-module','PyQt5','--exclude-module','PyQt6',
              '--distpath',str(root/'dist'),'--workpath',str(root/'build'/'frozen'),
