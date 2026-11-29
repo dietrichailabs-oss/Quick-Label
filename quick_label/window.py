@@ -5,7 +5,7 @@ from pathlib import Path
 from dataclasses import replace
 import sys, csv
 
-from PySide6.QtCore import Qt,QSettings,QTimer,QStandardPaths
+from PySide6.QtCore import Qt,QSettings,QTimer,QStandardPaths,QSize
 from PySide6.QtGui import QAction,QKeySequence,QShortcut,QColor
 from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,
     QFormLayout,QLabel,QPushButton,QToolButton,QFrame,QScrollArea,QComboBox,QDoubleSpinBox,
@@ -40,6 +40,8 @@ QPushButton#primary { background: #1967bf; color: white; font-weight: 600; }
 QToolButton#closeWindow:hover { background: #c42b3a; color: white; }
 QLineEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox, QListWidget, QTableView { background: #101c29; border: 1px solid #3a5067; border-radius: 4px; padding: 3px; selection-background-color: #246bbb; }
 QScrollArea { border: 0; background: #303b49; }
+QScrollArea#commandStrip, QWidget#commandStripBody { background: #101923; }
+QWidget#commandStripBody QPushButton, QWidget#commandStripBody QToolButton { padding: 5px 8px; }
 QHeaderView::section { background: #25374b; padding: 4px; }
 QStatusBar { background: #192636; color: #b5c8dc; }
 QSplitter::handle { background: #101923; }
@@ -57,6 +59,8 @@ QPushButton#primary { background: #1967bf; color: white; font-weight: 600; }
 QToolButton#closeWindow:hover { background: #c42b3a; color: white; }
 QLineEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox, QListWidget, QTableView { background: white; border: 1px solid #b6c8d9; border-radius: 4px; padding: 3px; selection-background-color: #2974c6; selection-color: white; }
 QScrollArea { border: 0; background: #e4e9ef; }
+QScrollArea#commandStrip, QWidget#commandStripBody { background: #f4f6fa; }
+QWidget#commandStripBody QPushButton, QWidget#commandStripBody QToolButton { padding: 5px 8px; }
 QHeaderView::section { background: #d3e0ee; padding: 4px; }
 QStatusBar { background: #e5edf6; color: #42566b; }
 """
@@ -94,6 +98,31 @@ def inventory_sample():
         Element(kind='barcode',x=7,y=38,width=87,height=29,text='DAL-10482',font_size=10),
     ])
 
+class CommandStrip(QScrollArea):
+    """Keep every action reachable without imposing the row's full width."""
+    def __init__(self):
+        super().__init__()
+        self.setObjectName('commandStrip')
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed)
+        self.body=QWidget(); self.body.setObjectName('commandStripBody')
+        self.row=QHBoxLayout(self.body); self.row.setContentsMargins(0,0,0,0)
+        self.row.setSpacing(5)
+        self.setWidget(self.body)
+    def strip_height(self):
+        return max(32,self.body.sizeHint().height())+self.horizontalScrollBar().sizeHint().height()+2
+    def minimumSizeHint(self):
+        return QSize(0,self.strip_height())
+    def sizeHint(self):
+        return QSize(self.body.sizeHint().width(),self.strip_height())
+    def sync_height(self):
+        self.body.ensurePolished()
+        self.row.activate()
+        self.setFixedHeight(self.strip_height())
+
 class Window(QMainWindow):
     def __init__(self,native_frame=False,library_root=None):
         super().__init__()
@@ -124,7 +153,8 @@ class Window(QMainWindow):
         if not native_frame:
             self.titlebar=TitleBar(self); outer.addWidget(self.titlebar)
             self.window_border=WindowBorder(self,root)
-        toolbar=QHBoxLayout(); toolbar.setSpacing(5); outer.addLayout(toolbar)
+        self.command_strip=CommandStrip(); outer.addWidget(self.command_strip)
+        toolbar=self.command_strip.row
         for label,slot in [('New',self.new),('Open',self.open),('Save',self.save),
             ('Import CSV',self.import_csv),('Page setup',self.page_setup),('Preview',self.preview)]:
             toolbar.addWidget(button(label,slot))
@@ -141,7 +171,8 @@ class Window(QMainWindow):
                           ('Calibration sheet preview',self.calibration_preview),('Export calibration PDF',self.calibration_pdf),
                           ('Print calibration sheet',self.calibration_print)]:
             menu.addAction(name,slot)
-        second=QHBoxLayout(); outer.addLayout(second)
+        self.design_strip=CommandStrip(); outer.addWidget(self.design_strip)
+        second=self.design_strip.row
         self.undo_btn=button('Undo',self.undo); self.redo_btn=button('Redo',self.redo)
         second.addWidget(self.undo_btn); second.addWidget(self.redo_btn)
         self.grid=QCheckBox('Grid'); self.grid.setChecked(True); second.addWidget(self.grid)
@@ -152,24 +183,30 @@ class Window(QMainWindow):
         self.zoom=integer(25,400,100); self.zoom.setSingleStep(25); self.zoom.setSuffix('%')
         second.addWidget(self.zoom); second.addWidget(button('Fit',self.fit))
         self.unit=QComboBox(); self.unit.addItems(['mm','in']); self.unit.setCurrentText(self.units); second.addWidget(self.unit)
-        split=QSplitter(Qt.Orientation.Horizontal); outer.addWidget(split,1)
-        left=QFrame(); left.setObjectName('panel'); left.setMinimumWidth(165); left.setMaximumWidth(260)
+        split=QSplitter(Qt.Orientation.Horizontal); split.setChildrenCollapsible(False); outer.addWidget(split,1)
+        left_scroll=QScrollArea(); left_scroll.setWidgetResizable(True)
+        left_scroll.setMinimumWidth(165); left_scroll.setMaximumWidth(260)
+        left=QFrame(); left.setObjectName('panel')
         ll=QVBoxLayout(left); ll.addWidget(heading('ADD ELEMENT'))
         for text,kind in [('Text','text'),('Barcode','barcode'),('QR code','qr'),('Image','image'),
                           ('Rectangle','rectangle'),('Circle','circle'),('Line','line')]:
             ll.addWidget(button(text,lambda checked=False,k=kind:self.add(k)))
         ll.addWidget(heading('TEMPLATES'))
-        self.templates=QComboBox(); self.templates.addItems(['Inventory example (4 × 3 in)',*TEMPLATES,*STOCK_PRESETS])
+        self.templates=QComboBox(); self.templates.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.templates.setMinimumContentsLength(12)
+        self.templates.addItems(['Inventory example (4 × 3 in)',*TEMPLATES,*STOCK_PRESETS])
+        self.templates.view().setMinimumWidth(350)
+        self.templates.setToolTip(self.templates.currentText()); self.templates.currentTextChanged.connect(self.templates.setToolTip)
         ll.addWidget(self.templates); ll.addWidget(button('Use template',self.template))
         ll.addWidget(heading('LAYERS'))
         self.layers=QListWidget(); ll.addWidget(self.layers,1)
         order=QHBoxLayout(); order.addWidget(button('Up',lambda:self.layer(1))); order.addWidget(button('Down',lambda:self.layer(-1)))
         ll.addLayout(order); ll.addWidget(button('Delete selected',self.delete))
-        split.addWidget(left)
+        left_scroll.setWidget(left); split.addWidget(left_scroll)
         self.canvas=Canvas(self.doc)
         self.canvas.set_units(self.units)
         self.snap.setText('Snap (1/8 in)' if self.units=='in' else 'Snap (2 mm)')
-        self.scroll=QScrollArea(); self.scroll.setWidgetResizable(True); self.scroll.setWidget(self.canvas)
+        self.scroll=QScrollArea(); self.scroll.setWidgetResizable(True); self.scroll.setMinimumSize(160,150); self.scroll.setWidget(self.canvas)
         split.addWidget(self.scroll)
         right_scroll=QScrollArea(); right_scroll.setWidgetResizable(True); right_scroll.setMinimumWidth(245); right_scroll.setMaximumWidth(355)
         right=QFrame(); right.setObjectName('panel'); rp=QVBoxLayout(right)
@@ -309,6 +346,7 @@ class Window(QMainWindow):
         self.zoom.setValue(max(25,min(400,value)))
     def apply_theme(self):
         self.setStyleSheet(DARK if self.dark else LIGHT); self.canvas.dark=self.dark; self.canvas.update()
+        self.command_strip.sync_height(); self.design_strip.sync_height()
     def toggle_theme(self):
         self.dark=not self.dark; self.settings.setValue('theme','dark' if self.dark else 'light'); self.apply_theme()
     def apply_document(self):

@@ -21,7 +21,9 @@ def main():
             w.show(); app.processEvents()
             assert not w.windowIcon().isNull()
             width = w.minimumSizeHint().width()
-            assert width <= 1000, f'Toolbar minimum size {width}px exceeds 1000px target'
+            assert width <= 1000, f'Window minimum size {width}px exceeds 1000px target'
+            w.resize(950,650); app.processEvents()
+            assert w.width() <= 1000, f'Window cannot resize to compact target: {w.width()}px'
             d=inventory_sample()
             d.save(root/'sample.qlabel')
             assert Document.open(root/'sample.qlabel').dumps()==d.dumps()

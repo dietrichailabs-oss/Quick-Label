@@ -1,6 +1,6 @@
 """Integrated window controls with OS-managed dragging and native fallback."""
 from PySide6.QtCore import Qt, Signal, QObject, QEvent, QPoint
-from PySide6.QtWidgets import QWidget,QHBoxLayout,QLabel,QToolButton
+from PySide6.QtWidgets import QWidget,QHBoxLayout,QLabel,QToolButton,QSizePolicy
 
 class TitleBar(QWidget):
     def __init__(self,window):
@@ -15,7 +15,8 @@ class TitleBar(QWidget):
         self.title.setObjectName('appTitle')
         self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        layout.addWidget(self.title); layout.addStretch()
+        self.title.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred)
+        layout.addWidget(self.title,1)
         for text,tip,action in [('—','Minimize',window.showMinimized),
                                 ('□','Maximize or restore',self.toggle),
                                 ('×','Close',window.close)]:

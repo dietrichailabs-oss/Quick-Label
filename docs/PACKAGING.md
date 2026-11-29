@@ -25,3 +25,7 @@ Windows delivers one ZIP containing the exact Windows setup EXE, README.txt (ins
 ## Bounded Windows diagnostics
 
 Dev3 Windows package jobs began stalling in the combined frozen/installed smoke step; running-job detailed logs were unavailable. The successor adds per-process timeouts, phase names and a job/step deadline. Explicit diagnostic modes catch Python failures, write a diagnostic log when requested by the runner, and return a nonzero exit code rather than opening a windowed-executable traceback dialog. The 1,000 px minimum-width smoke assertion is retained. This is diagnostic containment, not a confirmed root-cause fix or package PASS. The original regression and install/upgrade/remove checks remain required.
+
+## Windows compact layout correction
+
+Run 46322385718 exposed the frozen Windows startup assertion: measured minimum width 1,149 px, target 1,000 px. The previous modal failure is now visible. The successor contains independently scrollable command/design rows, scrollable side panels, a compact template selector, and a title label that no longer forces the window to widen for a long filename. The original 1,000 px guard remains; actual resizing to 950 px is tested in the packaged smoke test and regression tests cover both title-bar modes and themes. This is a targeted layout correction, pending Windows package execution.

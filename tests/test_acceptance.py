@@ -100,6 +100,25 @@ class AcceptanceTests(unittest.TestCase):
                 self.assertTrue(w.copies.isEnabled())
             finally:
                 w.saved=w.doc.dumps(); w.close()
+    def test_compact_window_both_themes_and_frames(self):
+        # Check real geometry rather than only the configured minimum property.
+        for native in (True,False):
+            with self.subTest(native_frame=native),tempfile.TemporaryDirectory() as td:
+                w=Window(native_frame=native,library_root=td)
+                try:
+                    w.show(); self.app.processEvents()
+                    w.path=Path('long-'+'x'*180+'.qlabel'); w.update_status()
+                    for dark in (True,False):
+                        w.dark=dark; w.apply_theme()
+                        w.resize(950,650); self.app.processEvents()
+                        self.assertLessEqual(w.minimumSizeHint().width(),1000)
+                        self.assertLessEqual(w.width(),1000)
+                        for strip in (w.command_strip,w.design_strip):
+                            self.assertGreater(strip.viewport().height(),0)
+                            self.assertGreaterEqual(strip.widget().width(),strip.viewport().width())
+                            self.assertGreaterEqual(strip.horizontalScrollBar().maximum(),max(0,strip.widget().width()-strip.viewport().width()-1))
+                finally:
+                    w.saved=w.doc.dumps(); w.close()
     def test_invalid_project_fields(self):
         for raw in ('{"schema":1,"schema":2}', '{"schema":2,"width":1,"height":1,"background":"#ffffff","elements":[{"kind":[]}],"sheet":null}', '{"schema":2,"width":1,"height":1,"background":"#ffffff","elements":[{"barcode":[]}],"sheet":null}'):
             with self.subTest(raw=raw),self.assertRaises(ValueError): Document.loads(raw)
