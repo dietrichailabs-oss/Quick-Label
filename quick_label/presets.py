@@ -22,7 +22,7 @@ STOCK_PRESETS={
               top=inch(.5),bottom=inch(.5),gap_x=inch(.14),gap_y=0,cols=2,rows=5),
         'https://www.onlinelabels.com/templates/blank/ol125'),
     'A4 · 14 address labels (EU30011 geometry)': Stock(99.1,38.1,
-        Sheet(width=210,height=297,left=4.65,right=4.65,top=15.15,bottom=15.15,
+        Sheet(width=210,height=297,left=4.65,right=5.15,top=15.15,bottom=15.15,
               gap_x=2,gap_y=0,cols=2,rows=7),
         'https://uk.onlinelabels.com/templates/blank/eu30011'),
     'A4 · 18 organization labels (EU30014 geometry)': Stock(63.5,46.6,
@@ -47,7 +47,7 @@ def design_template(name):
         'Asset':('ASSET ID','SAMPLE-001'),
         'Price':('SAMPLE ITEM','$0.00'),
         'File':('RECORDS','Sample folder'),
-        'Name badge':('HELLO','Sample Name'),
+        'Name':('HELLO','Sample Name'),
         'Storage':('STORAGE','Sample contents'),
     }
     heading,body=samples[name.split()[0]]

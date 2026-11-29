@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="300" viewBox="0 0 960 300">
+<rect width="960" height="300" rx="22" fill="#152638"/>
+<rect x="45" y="66" width="158" height="168" rx="22" fill="#284764"/>
+<path d="M72 87h77l34 34v92H72z" fill="#f5f9fd" stroke="#55b3ff" stroke-width="5" stroke-linejoin="round"/>
+<path d="M149 87v34h34M87 111h44" fill="none" stroke="#55b3ff" stroke-width="5" stroke-linecap="round"/>
+<path d="M88 144v40m9-40v40m12-40v40m7-40v40m12-40v40m13-40v40m9-40v40m15-40v40" stroke="#152638" stroke-width="5"/>
+<text x="239" y="91" font-family="sans-serif" font-size="20" fill="#83bdff" letter-spacing="3">DIETRICH AI LABS</text>
+<text x="234" y="168" font-family="sans-serif" font-weight="bold" font-size="68" fill="#f4f8fc">Quick Label</text>
+<text x="239" y="217" font-family="sans-serif" font-size="26" fill="#bed3e7">Design. Generate. Print.</text>
+<rect x="239" y="241" width="268" height="3" rx="1.5" fill="#55b3ff"/>
+</svg>
