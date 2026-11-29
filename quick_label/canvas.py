@@ -1,0 +1,133 @@
+"""Interactive visual canvas, with the same renderer as output."""
+from PySide6.QtCore import Qt, QPointF, QRectF, QSize, Signal
+from PySide6.QtGui import QPainter, QColor, QPen
+from PySide6.QtWidgets import QWidget
+from .render import paint_label, element_transform
+
+class Canvas(QWidget):
+    selected=Signal(int)
+    edit_started=Signal()
+    edit_finished=Signal()
+    zoom_requested=Signal(int)
+    margin=32
+
+    def __init__(self,doc,parent=None):
+        super().__init__(parent)
+        self.doc=doc
+        self.index=-1
+        self.zoom=100
+        self.grid=True
+        self.snap=True
+        self.grid_mm=2
+        self.drag=None
+        self.dark=True
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    @property
+    def scale(self): return 96/25.4*self.zoom/100
+
+    def sizeHint(self):
+        return QSize(int(self.doc.width*self.scale)+2*self.margin,
+                     int(self.doc.height*self.scale)+2*self.margin)
+
+    def refresh(self):
+        self.setMinimumSize(self.sizeHint())
+        self.updateGeometry()
+        self.update()
+
+    def label_origin(self):
+        return QPointF(max(self.margin,(self.width()-self.doc.width*self.scale)/2),
+                       max(self.margin,(self.height()-self.doc.height*self.scale)/2))
+
+    def logical(self,pos):
+        return (pos-self.label_origin())/self.scale
+
+    def paintEvent(self,event):
+        p=QPainter(self)
+        p.fillRect(self.rect(),QColor('#303b49' if self.dark else '#e4e9ef'))
+        origin=self.label_origin(); s=self.scale
+        p.setRenderHint(QPainter.RenderHint.Antialiasing,True)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform,True)
+        p.save()
+        p.translate(origin); p.scale(s,s)
+        paint_label(p,self.doc,strict=False)
+        if self.grid and s*self.grid_mm>=5:
+            pen=QPen(QColor(100,120,150,65)); pen.setCosmetic(True)
+            p.setPen(pen)
+            x=self.grid_mm
+            while x<self.doc.width:
+                p.drawLine(QPointF(x,0),QPointF(x,self.doc.height)); x+=self.grid_mm
+            y=self.grid_mm
+            while y<self.doc.height:
+                p.drawLine(QPointF(0,y),QPointF(self.doc.width,y)); y+=self.grid_mm
+        if 0<=self.index<len(self.doc.elements):
+            e=self.doc.elements[self.index]
+            p.save(); p.setWorldTransform(element_transform(e),True)
+            pen=QPen(QColor('#228de7')); pen.setCosmetic(True); pen.setWidth(2)
+            p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRect(QRectF(0,0,e.width,e.height))
+            size=8/s
+            p.setBrush(QColor('#228de7'))
+            p.drawRect(QRectF(e.width-size/2,e.height-size/2,size,size))
+            p.restore()
+        p.restore()
+        p.setPen(QColor('#c2ceda' if self.dark else '#415267'))
+        step=10 if s>=2 else 25
+        for x in range(0,int(self.doc.width)+1,step):
+            px=origin.x()+x*s
+            p.drawLine(QPointF(px,origin.y()-7),QPointF(px,origin.y()-2))
+            p.drawText(QPointF(px+2,origin.y()-10),str(x))
+        for y in range(0,int(self.doc.height)+1,step):
+            py=origin.y()+y*s
+            p.drawLine(QPointF(origin.x()-7,py),QPointF(origin.x()-2,py))
+            p.drawText(QPointF(max(1,origin.x()-29),py+3),str(y))
+        p.end()
+
+    def mousePressEvent(self,event):
+        if event.button()!=Qt.MouseButton.LeftButton: return
+        point=self.logical(event.position())
+        if 0<=self.index<len(self.doc.elements):
+            e=self.doc.elements[self.index]
+            inv,ok=element_transform(e).inverted()
+            local=inv.map(point)
+            if ok and abs(local.x()-e.width)<6/self.scale and abs(local.y()-e.height)<6/self.scale:
+                self.edit_started.emit()
+                self.drag=('resize',point,e.x,e.y,e.width,e.height)
+                return
+        for i in range(len(self.doc.elements)-1,-1,-1):
+            e=self.doc.elements[i]
+            inv,ok=element_transform(e).inverted()
+            if ok and QRectF(0,0,e.width,e.height).contains(inv.map(point)):
+                self.index=i; self.selected.emit(i); self.edit_started.emit()
+                self.drag=('move',point,e.x,e.y,e.width,e.height)
+                self.update(); return
+        self.index=-1; self.selected.emit(-1); self.update()
+
+    def mouseMoveEvent(self,event):
+        if self.drag is None or not 0<=self.index<len(self.doc.elements): return
+        mode,start,x,y,w,h=self.drag
+        e=self.doc.elements[self.index]
+        point=self.logical(event.position())
+        def snap(v): return round(v/self.grid_mm)*self.grid_mm if self.snap else v
+        if mode=='move':
+            delta=point-start
+            e.x=max(-1000,min(1000,snap(x+delta.x())))
+            e.y=max(-1000,min(1000,snap(y+delta.y())))
+        else:
+            inv,ok=element_transform(e).inverted()
+            if ok:
+                local=inv.map(point)
+                e.width=max(.1,min(1000,snap(local.x())))
+                e.height=max(.1,min(1000,snap(local.y())))
+        self.update()
+
+    def mouseReleaseEvent(self,event):
+        if self.drag is not None:
+            self.drag=None; self.edit_finished.emit()
+
+    def wheelEvent(self,event):
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            self.zoom_requested.emit(25 if event.angleDelta().y()>0 else -25)
+            event.accept()
+        else: event.ignore()

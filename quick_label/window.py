@@ -1,0 +1,440 @@
+"""Quick Label desktop interface: local documents and physical label design."""
+from __future__ import annotations
+from copy import deepcopy
+from pathlib import Path
+from dataclasses import replace
+import sys
+
+from PySide6.QtCore import Qt,QSettings,QTimer
+from PySide6.QtGui import QAction,QKeySequence,QShortcut,QColor
+from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,
+    QFormLayout,QLabel,QPushButton,QToolButton,QFrame,QScrollArea,QComboBox,QDoubleSpinBox,
+    QSpinBox,QLineEdit,QPlainTextEdit,QCheckBox,QFontComboBox,QColorDialog,QListWidget,
+    QFileDialog,QMessageBox,QInputDialog,QDialog,QSplitter,QSizePolicy,QMenu)
+
+from . import __version__
+from .model import Document,Element,TEMPLATES,import_image
+from .batch import read_csv,generate
+from .canvas import Canvas
+from .chrome import TitleBar
+from .csv_ui import CsvDialog
+from .output_ui import SheetDialog,preview,print_labels
+from .render import export_pdf,export_png,single_sheet
+
+DARK = """
+QWidget { background: #101923; color: #edf5ff; font-size: 13px; }
+QFrame#panel, QWidget#titleBar { background: #192636; border-radius: 8px; }
+QFrame#panel QLabel, QFrame#panel QCheckBox, QWidget#titleBar QLabel { background: transparent; }
+QLabel#section { color: #83bdff; font-weight: 700; font-size: 12px; }
+QLabel#appTitle { color: #f0f6ff; font-weight: 700; font-size: 15px; }
+QPushButton, QToolButton { background: #25374b; border: 1px solid transparent; border-radius: 5px; padding: 7px 10px; }
+QPushButton:hover, QToolButton:hover { background: #354d65; }
+QPushButton:disabled, QToolButton:disabled { color: #718297; }
+QPushButton#primary { background: #1967bf; color: white; font-weight: 600; }
+QToolButton#closeWindow:hover { background: #c42b3a; color: white; }
+QLineEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox, QListWidget, QTableView { background: #101c29; border: 1px solid #3a5067; border-radius: 4px; padding: 3px; selection-background-color: #246bbb; }
+QScrollArea { border: 0; background: #303b49; }
+QHeaderView::section { background: #25374b; padding: 4px; }
+QStatusBar { background: #192636; color: #b5c8dc; }
+QSplitter::handle { background: #101923; }
+"""
+LIGHT = """
+QWidget { background: #f4f6fa; color: #192b3b; font-size: 13px; }
+QFrame#panel, QWidget#titleBar { background: #e5edf6; border-radius: 8px; }
+QFrame#panel QLabel, QFrame#panel QCheckBox, QWidget#titleBar QLabel { background: transparent; }
+QLabel#section { color: #205a96; font-weight: 700; font-size: 12px; }
+QLabel#appTitle { color: #15324f; font-size: 15px; font-weight: 700; }
+QPushButton, QToolButton { background: #d3e0ee; border: 1px solid transparent; border-radius: 5px; padding: 7px 10px; }
+QPushButton:hover, QToolButton:hover { background: #bad4ec; }
+QPushButton:disabled, QToolButton:disabled { color: #8796a5; }
+QPushButton#primary { background: #1967bf; color: white; font-weight: 600; }
+QToolButton#closeWindow:hover { background: #c42b3a; color: white; }
+QLineEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox, QListWidget, QTableView { background: white; border: 1px solid #b6c8d9; border-radius: 4px; padding: 3px; selection-background-color: #2974c6; selection-color: white; }
+QScrollArea { border: 0; background: #e4e9ef; }
+QHeaderView::section { background: #d3e0ee; padding: 4px; }
+QStatusBar { background: #e5edf6; color: #42566b; }
+"""
+
+def heading(text):
+    label=QLabel(text); label.setObjectName('section'); return label
+
+def button(text,slot,primary=False):
+    b=QPushButton(text)
+    if primary: b.setObjectName('primary')
+    b.clicked.connect(slot)
+    return b
+
+def spin(lo,hi,decimals=2):
+    box=QDoubleSpinBox(); box.setRange(lo,hi); box.setDecimals(decimals); return box
+
+def integer(lo,hi,value=1):
+    box=QSpinBox(); box.setRange(lo,hi); box.setValue(value); return box
+
+def choose_color(parent,field):
+    c=QColorDialog.getColor(QColor(field.text()),parent,'Select color')
+    if c.isValid(): field.setText(c.name())
+
+def color_row(parent):
+    w=QWidget(); l=QHBoxLayout(w); l.setContentsMargins(0,0,0,0)
+    value=QLineEdit('#000000'); value.setMaxLength(7)
+    l.addWidget(value); b=button('…',lambda:choose_color(parent,value)); b.setFixedWidth(30); l.addWidget(b)
+    return w,value
+
+def inventory_sample():
+    return Document(101.6,76.2,elements=[
+        Element(x=6,y=5,width=89,height=10,text='INVENTORY LABEL',font_size=16,bold=True,align='center'),
+        Element(kind='line',x=7,y=17,width=87,height=.6,foreground='#8a929c'),
+        Element(x=7,y=21,width=88,height=13,text='Part: DAL-10482\nLocation: A-03-02',font_size=12),
+        Element(kind='barcode',x=7,y=38,width=87,height=29,text='DAL-10482',font_size=10),
+    ])
+
+class Window(QMainWindow):
+    def __init__(self,native_frame=False):
+        super().__init__()
+        self.setWindowTitle('Quick Label')
+        self.resize(1250,800); self.setMinimumSize(850,540)
+        if not native_frame:
+            self.setWindowFlag(Qt.WindowType.FramelessWindowHint,True)
+        self.native_frame=native_frame
+        self.settings=QSettings('Dietrich AI Labs','Quick Label')
+        self.dark=self.settings.value('theme','dark')!='light'
+        self.units='in' if self.settings.value('units','mm')=='in' else 'mm'
+        self.doc=Document(101.6,76.2); self.path=None; self.saved=self.doc.dumps()
+        self.undo_items=[]; self.redo_items=[]; self.drag_before=None
+        self.headers=[]; self.records=[]; self.indices=[]
+        self.sheet=None; self.printer='Not selected'
+        self.loading=False
+        root=QWidget(); self.setCentralWidget(root)
+        outer=QVBoxLayout(root); outer.setContentsMargins(10,8,10,8); outer.setSpacing(9)
+        if not native_frame:
+            self.titlebar=TitleBar(self); outer.addWidget(self.titlebar)
+        toolbar=QHBoxLayout(); outer.addLayout(toolbar)
+        for label,slot in [('New',self.new),('Open',self.open),('Save',self.save),
+            ('Save As',self.save_as),('Import CSV',self.import_csv),('Export PDF',self.pdf),
+            ('Export PNG',self.png),('Page setup',self.page_setup),('Preview',self.preview)]:
+            toolbar.addWidget(button(label,slot))
+        toolbar.addStretch()
+        toolbar.addWidget(button('Print',self.print,True))
+        toolbar.addWidget(button('Theme',self.toggle_theme))
+        second=QHBoxLayout(); outer.addLayout(second)
+        self.undo_btn=button('Undo',self.undo); self.redo_btn=button('Redo',self.redo)
+        second.addWidget(self.undo_btn); second.addWidget(self.redo_btn)
+        self.grid=QCheckBox('Grid'); self.grid.setChecked(True); second.addWidget(self.grid)
+        self.snap=QCheckBox('Snap (2 mm)'); self.snap.setChecked(True); second.addWidget(self.snap)
+        second.addStretch()
+        second.addWidget(QLabel('Zoom'))
+        self.zoom=integer(25,400,100); self.zoom.setSingleStep(25); self.zoom.setSuffix('%')
+        second.addWidget(self.zoom); second.addWidget(button('Fit',self.fit))
+        self.unit=QComboBox(); self.unit.addItems(['mm','in']); self.unit.setCurrentText(self.units); second.addWidget(self.unit)
+        split=QSplitter(Qt.Orientation.Horizontal); outer.addWidget(split,1)
+        left=QFrame(); left.setObjectName('panel'); left.setMinimumWidth(165); left.setMaximumWidth(260)
+        ll=QVBoxLayout(left); ll.addWidget(heading('ADD ELEMENT'))
+        for text,kind in [('Text','text'),('Barcode','barcode'),('QR code','qr'),('Image','image'),
+                          ('Rectangle','rectangle'),('Circle','circle'),('Line','line')]:
+            ll.addWidget(button(text,lambda checked=False,k=kind:self.add(k)))
+        ll.addWidget(heading('TEMPLATES'))
+        self.templates=QComboBox(); self.templates.addItems(['Inventory example (4 × 3 in)',*TEMPLATES])
+        ll.addWidget(self.templates); ll.addWidget(button('Use template',self.template))
+        ll.addWidget(heading('LAYERS'))
+        self.layers=QListWidget(); ll.addWidget(self.layers,1)
+        order=QHBoxLayout(); order.addWidget(button('Up',lambda:self.layer(1))); order.addWidget(button('Down',lambda:self.layer(-1)))
+        ll.addLayout(order); ll.addWidget(button('Delete selected',self.delete))
+        split.addWidget(left)
+        self.canvas=Canvas(self.doc)
+        self.scroll=QScrollArea(); self.scroll.setWidgetResizable(True); self.scroll.setWidget(self.canvas)
+        split.addWidget(self.scroll)
+        right_scroll=QScrollArea(); right_scroll.setWidgetResizable(True); right_scroll.setMinimumWidth(245); right_scroll.setMaximumWidth(355)
+        right=QFrame(); right.setObjectName('panel'); rp=QVBoxLayout(right)
+        rp.addWidget(heading('LABEL PROPERTIES'))
+        form=QFormLayout(); rp.addLayout(form)
+        self.dw=spin(.01,1000,3); self.dh=spin(.01,1000,3)
+        form.addRow('Width',self.dw); form.addRow('Height',self.dh)
+        w,self.doc_color=color_row(self); form.addRow('Background',w)
+        rp.addWidget(button('Apply label settings',self.apply_document))
+        rp.addWidget(heading('ELEMENT PROPERTIES'))
+        self.element_panel=QWidget(); ef=QFormLayout(self.element_panel); ef.setContentsMargins(0,0,0,0)
+        self.fields={}
+        for key,label,lo,hi in [('x','X',-1000,1000),('y','Y',-1000,1000),('width','Width',.001,1000),
+                ('height','Height',.001,1000),('rotation','Rotation',-360,360),('font_size','Font size (pt)',1,300)]:
+            box=spin(lo,hi,3 if key in ('x','y','width','height') else 1); self.fields[key]=box; ef.addRow(label,box)
+        self.text=QPlainTextEdit(); self.text.setMaximumHeight(85); ef.addRow('Content',self.text)
+        self.font=QFontComboBox(); ef.addRow('Font',self.font)
+        self.bold=QCheckBox('Bold'); self.italic=QCheckBox('Italic')
+        fmt=QWidget(); fl=QHBoxLayout(fmt); fl.setContentsMargins(0,0,0,0); fl.addWidget(self.bold); fl.addWidget(self.italic)
+        ef.addRow('Style',fmt)
+        self.align=QComboBox(); self.align.addItems(['left','center','right']); ef.addRow('Align',self.align)
+        self.barcode=QComboBox(); self.barcode.addItems(['Code128','Code39','UPC-A','EAN-13','EAN-8']); ef.addRow('Barcode',self.barcode)
+        w,self.foreground=color_row(self); ef.addRow('Foreground',w)
+        w,self.background=color_row(self); ef.addRow('Fill color',w)
+        self.filled=QCheckBox('Filled'); ef.addRow(self.filled)
+        ef.addRow(button('Apply element settings',self.apply_element,True))
+        rp.addWidget(self.element_panel)
+        rp.addWidget(heading('BATCH & COPIES'))
+        self.csv_label=QLabel('No CSV loaded'); self.csv_label.setWordWrap(True); rp.addWidget(self.csv_label)
+        row=QHBoxLayout(); row.addWidget(button('Records',self.choose_records)); row.addWidget(button('Clear CSV',self.clear_csv)); rp.addLayout(row)
+        form=QFormLayout(); rp.addLayout(form)
+        self.field=QComboBox(); self.field.addItem('Sequence {{#}}','#'); form.addRow('CSV field',self.field)
+        form.addRow(button('Insert field token',self.insert_field))
+        self.copies=integer(1,1000); self.sequence=integer(0,1_000_000,1)
+        form.addRow('Copies / record',self.copies); form.addRow('Sequence start',self.sequence)
+        rp.addStretch()
+        right_scroll.setWidget(right); split.addWidget(right_scroll)
+        split.setStretchFactor(0,0); split.setStretchFactor(1,1); split.setStretchFactor(2,0); split.setSizes([195,680,295])
+        self.statusBar().setSizeGripEnabled(True)
+        self.canvas.selected.connect(self.select)
+        self.canvas.edit_started.connect(self.drag_start); self.canvas.edit_finished.connect(self.drag_end)
+        self.canvas.zoom_requested.connect(lambda step:self.zoom.setValue(self.zoom.value()+step))
+        self.layers.currentRowChanged.connect(self.select)
+        self.grid.toggled.connect(self.grid_changed); self.snap.toggled.connect(self.snap_changed)
+        self.zoom.valueChanged.connect(self.zoom_changed); self.unit.currentTextChanged.connect(self.unit_changed)
+        for key,slot in [('Ctrl+N',self.new),('Ctrl+O',self.open),('Ctrl+S',self.save),('Ctrl+Shift+S',self.save_as),
+                         ('Ctrl+P',self.print),('Ctrl+Z',self.undo),('Ctrl+Y',self.redo)]:
+            sc=QShortcut(QKeySequence(key),self); sc.activated.connect(slot)
+        self.apply_theme(); self.refresh(-1)
+
+    def error(self,exc):
+        QMessageBox.warning(self,'Quick Label',str(exc))
+
+    def snapshot(self): return deepcopy(self.doc)
+    def record(self,before):
+        if before==self.doc: return
+        self.undo_items.append(before); self.undo_items=self.undo_items[-40:]; self.redo_items.clear()
+    def dirty(self): return self.doc.dumps()!=self.saved
+    def refresh(self,index=None):
+        if index is None: index=self.canvas.index
+        self.canvas.doc=self.doc; self.canvas.index=index if 0<=index<len(self.doc.elements) else -1
+        self.canvas.refresh()
+        self.loading=True
+        try:
+            self.layers.clear()
+            for n,e in enumerate(self.doc.elements,1):
+                short=e.text.replace('\n',' ')[:25] if e.kind in ('text','barcode','qr') else ''
+                self.layers.addItem(f'{n}. {e.kind.title()} {short}')
+            self.layers.setCurrentRow(self.canvas.index)
+            self.dw.setValue(self.display_value(self.doc.width)); self.dh.setValue(self.display_value(self.doc.height))
+            self.dw.setSuffix(' '+self.units); self.dh.setSuffix(' '+self.units)
+            self.doc_color.setText(self.doc.background)
+            self.load_element()
+        finally: self.loading=False
+        self.update_status()
+
+    def display_value(self,mm): return mm/25.4 if self.units=='in' else mm
+    def mm(self,display): return display*25.4 if self.units=='in' else display
+    def unit_changed(self,value):
+        self.units=value; self.settings.setValue('units',value); self.refresh()
+    def update_status(self):
+        name=self.path.name if self.path else 'Untitled'
+        modified=self.dirty()
+        self.setWindowTitle(f'Quick Label — {name}'+(' *' if modified else ''))
+        if not self.native_frame: self.titlebar.title.setText(f'Quick Label  ·  {name}'+(' *' if modified else ''))
+        self.statusBar().showMessage(f'{self.display_value(self.doc.width):.3f} × {self.display_value(self.doc.height):.3f} {self.units}   |   Zoom {self.zoom.value()}%   |   Rulers: mm   |   Printer: {self.printer}')
+        self.undo_btn.setEnabled(bool(self.undo_items)); self.redo_btn.setEnabled(bool(self.redo_items))
+    def select(self,index):
+        if self.loading: return
+        self.canvas.index=index if 0<=index<len(self.doc.elements) else -1
+        self.loading=True
+        try:
+            self.layers.setCurrentRow(self.canvas.index); self.load_element()
+        finally: self.loading=False
+        self.canvas.update()
+    def load_element(self):
+        idx=self.canvas.index
+        self.element_panel.setEnabled(0<=idx<len(self.doc.elements))
+        if not 0<=idx<len(self.doc.elements): return
+        e=self.doc.elements[idx]
+        for k,box in self.fields.items():
+            is_size=k in ('x','y','width','height')
+            box.setValue(self.display_value(getattr(e,k)) if is_size else getattr(e,k))
+            box.setSuffix(' '+self.units if is_size else ('°' if k=='rotation' else ' pt'))
+        self.text.setPlainText(e.text)
+        from PySide6.QtGui import QFont
+        self.font.setCurrentFont(QFont(e.font))
+        self.bold.setChecked(e.bold); self.italic.setChecked(e.italic); self.align.setCurrentText(e.align)
+        self.barcode.setCurrentText(e.barcode); self.barcode.setEnabled(e.kind=='barcode')
+        self.foreground.setText(e.foreground); self.background.setText(e.background); self.filled.setChecked(e.filled)
+    def drag_start(self): self.drag_before=self.snapshot()
+    def drag_end(self):
+        if self.drag_before is not None:
+            self.record(self.drag_before); self.drag_before=None
+        self.refresh()
+    def grid_changed(self,on): self.canvas.grid=on; self.canvas.update()
+    def snap_changed(self,on): self.canvas.snap=on
+    def zoom_changed(self,value): self.canvas.zoom=value; self.canvas.refresh(); self.update_status()
+    def fit(self):
+        area=self.scroll.viewport().size()
+        value=int(100*min((area.width()-64)/(self.doc.width*96/25.4),(area.height()-64)/(self.doc.height*96/25.4)))
+        self.zoom.setValue(max(25,min(400,value)))
+    def apply_theme(self):
+        self.setStyleSheet(DARK if self.dark else LIGHT); self.canvas.dark=self.dark; self.canvas.update()
+    def toggle_theme(self):
+        self.dark=not self.dark; self.settings.setValue('theme','dark' if self.dark else 'light'); self.apply_theme()
+    def apply_document(self):
+        before=self.snapshot()
+        try:
+            candidate=Document(self.mm(self.dw.value()),self.mm(self.dh.value()),self.doc_color.text(),self.doc.elements)
+            candidate.validate()
+        except ValueError as exc: self.error(exc); return
+        self.doc=candidate; self.sheet=None; self.record(before); self.refresh()
+    def apply_element(self):
+        i=self.canvas.index
+        if not 0<=i<len(self.doc.elements): return
+        before=self.snapshot()
+        values={k:self.mm(b.value()) if k in ('x','y','width','height') else b.value() for k,b in self.fields.items()}
+        values.update(text=self.text.toPlainText(),font=self.font.currentFont().family(),bold=self.bold.isChecked(),
+                      italic=self.italic.isChecked(),align=self.align.currentText(),barcode=self.barcode.currentText(),
+                      foreground=self.foreground.text(),background=self.background.text(),filled=self.filled.isChecked())
+        try: e=replace(self.doc.elements[i],**values).validate()
+        except ValueError as exc: self.error(exc); return
+        self.doc.elements[i]=e; self.record(before); self.refresh(i)
+    def add(self,kind):
+        before=self.snapshot()
+        w=min(max(.1,self.doc.width-2),45); h=min(max(.1,self.doc.height-2),12)
+        e=Element(kind=kind,x=min(1,self.doc.width/10),y=min(1,self.doc.height/10),width=w,height=h)
+        if kind=='barcode':
+            e.text='PART-001'; e.width=min(self.doc.width-e.x,85); e.height=min(self.doc.height-e.y,26)
+        elif kind=='qr':
+            e.text='Quick Label'; e.width=e.height=min(30,self.doc.width-e.x,self.doc.height-e.y)
+        elif kind=='image':
+            path,_=QFileDialog.getOpenFileName(self,'Import local image','','Images (*.png *.jpg *.jpeg)')
+            if not path: return
+            try: e.image=import_image(path)
+            except (OSError,ValueError) as exc: self.error(exc); return
+            e.height=min(self.doc.height-e.y,30)
+        elif kind=='line': e.height=min(h,1)
+        elif kind=='circle': e.width=e.height=min(w,h)
+        try: e.validate()
+        except ValueError as exc: self.error(exc); return
+        self.doc.elements.append(e); self.record(before); self.refresh(len(self.doc.elements)-1)
+    def layer(self,direction):
+        i=self.canvas.index; j=i+direction
+        if not (0<=i<len(self.doc.elements) and 0<=j<len(self.doc.elements)): return
+        before=self.snapshot(); self.doc.elements[i],self.doc.elements[j]=self.doc.elements[j],self.doc.elements[i]
+        self.record(before); self.refresh(j)
+    def delete(self):
+        i=self.canvas.index
+        if 0<=i<len(self.doc.elements):
+            before=self.snapshot(); del self.doc.elements[i]; self.record(before); self.refresh(-1)
+    def undo(self):
+        if not self.undo_items: return
+        self.redo_items.append(self.snapshot()); self.doc=self.undo_items.pop(); self.sheet=None; self.refresh(-1)
+    def redo(self):
+        if not self.redo_items: return
+        self.undo_items.append(self.snapshot()); self.doc=self.redo_items.pop(); self.sheet=None; self.refresh(-1)
+    def maybe_save(self):
+        if not self.dirty(): return True
+        result=QMessageBox.question(self,'Unsaved label','Save your changes before continuing?',
+            QMessageBox.StandardButton.Save|QMessageBox.StandardButton.Discard|QMessageBox.StandardButton.Cancel)
+        if result==QMessageBox.StandardButton.Cancel: return False
+        if result==QMessageBox.StandardButton.Save: return self.save()
+        return True
+    def replace_doc(self,doc,path=None,modified=False):
+        self.doc=doc; self.path=Path(path) if path else None
+        self.saved='' if modified else doc.dumps(); self.undo_items.clear(); self.redo_items.clear()
+        self.sheet=None; self.clear_csv(); self.refresh(-1); self.fit()
+    def new(self):
+        if self.maybe_save(): self.replace_doc(Document(101.6,76.2))
+    def template(self):
+        if not self.maybe_save(): return
+        name=self.templates.currentText()
+        if name=='Inventory example (4 × 3 in)': d=inventory_sample()
+        else: d=Document(*TEMPLATES[name])
+        self.replace_doc(d,modified=True)
+    def open(self):
+        if not self.maybe_save(): return
+        path,_=QFileDialog.getOpenFileName(self,'Open Quick Label project','','Quick Label (*.qlabel)')
+        if not path: return
+        try: self.replace_doc(Document.open(path),path)
+        except (OSError,ValueError,TypeError) as exc: self.error(exc)
+    def save(self):
+        if self.path is None: return self.save_as()
+        try:
+            self.doc.save(self.path); self.saved=self.doc.dumps(); self.update_status(); return True
+        except (OSError,ValueError,TypeError) as exc: self.error(exc); return False
+    def path_for(self,title,ext,filter_text):
+        path,_=QFileDialog.getSaveFileName(self,title,'',filter_text)
+        if not path: return None
+        p=Path(path)
+        if p.suffix.lower()!=ext:
+            p=Path(str(p)+ext)
+            if p.exists() and QMessageBox.question(self,'Replace file',f'Replace {p.name}?')!=QMessageBox.StandardButton.Yes: return None
+        return p
+    def save_as(self):
+        path=self.path_for('Save Quick Label project','.qlabel','Quick Label (*.qlabel)')
+        if path is None: return False
+        old=self.path; self.path=path
+        if self.save(): return True
+        self.path=old; return False
+    def import_csv(self):
+        path,_=QFileDialog.getOpenFileName(self,'Import CSV data','','CSV (*.csv)')
+        if not path: return
+        try: headers,rows=read_csv(path)
+        except (OSError,ValueError,UnicodeError) as exc: self.error(exc); return
+        dlg=CsvDialog(headers,rows,self)
+        if dlg.exec()!=QDialog.DialogCode.Accepted: return
+        self.headers=headers; self.records=rows; self.indices=dlg.indices(); self.csv_refresh()
+    def choose_records(self):
+        if not self.headers: return
+        dlg=CsvDialog(self.headers,self.records,self,self.indices)
+        if dlg.exec()==QDialog.DialogCode.Accepted: self.indices=dlg.indices(); self.csv_refresh()
+    def clear_csv(self):
+        self.headers=[]; self.records=[]; self.indices=[]; self.csv_refresh()
+    def csv_refresh(self):
+        self.csv_label.setText(f'{len(self.indices)} of {len(self.records)} records selected' if self.headers else 'No CSV loaded')
+        self.field.clear(); self.field.addItem('Sequence {{#}}','#')
+        for h in self.headers: self.field.addItem(h,h)
+    def insert_field(self):
+        if not 0<=self.canvas.index<len(self.doc.elements): self.error('Select an element first'); return
+        if self.doc.elements[self.canvas.index].kind not in ('text','barcode','qr'):
+            self.error('Fields can only be inserted into text, barcode or QR elements'); return
+        token='{{'+self.field.currentData()+'}}'
+        self.text.insertPlainText(token)
+        self.apply_element()
+    def output_labels(self):
+        if self.headers:
+            if len(self.indices)*self.copies.value()>10000: raise ValueError('Limit batches to 10,000 labels per output')
+            return list(generate(self.doc,self.records,self.indices,self.copies.value(),self.sequence.value()))
+        if any('{{' in e.text for e in self.doc.elements if e.kind in ('text','barcode','qr')):
+            if any('{{#}}' in e.text for e in self.doc.elements):
+                return list(generate(self.doc,[{} for _ in range(self.copies.value())],start=self.sequence.value()))
+            raise ValueError('Import and map CSV fields before output')
+        return [self.doc]*self.copies.value()
+    def current_sheet(self): return self.sheet or single_sheet(self.doc)
+    def page_setup(self):
+        dlg=SheetDialog(self.doc,self)
+        if dlg.exec()==QDialog.DialogCode.Accepted:
+            self.sheet=dlg.sheet(); self.statusBar().showMessage('Page layout updated',4000)
+    def preview(self):
+        try: preview(self,self.current_sheet(),self.output_labels())
+        except (OSError,ValueError,RuntimeError,MemoryError) as exc: self.error(exc)
+    def pdf(self):
+        path=self.path_for('Export PDF','.pdf','PDF (*.pdf)')
+        if path is None: return
+        try:
+            export_pdf(path,self.current_sheet(),self.output_labels())
+            self.statusBar().showMessage(f'PDF exported: {path.name}',5000)
+        except (OSError,ValueError,RuntimeError,MemoryError) as exc: self.error(exc)
+    def png(self):
+        try:
+            labels=self.output_labels()
+            if len(labels)!=1: raise ValueError('PNG export currently supports one label. Use PDF for batch output.')
+            dpi,ok=QInputDialog.getInt(self,'PNG resolution','DPI',300,36,1200,1)
+            if not ok: return
+            path=self.path_for('Export PNG','.png','PNG (*.png)')
+            if path is None: return
+            export_png(path,labels[0],dpi); self.statusBar().showMessage(f'PNG exported: {path.name}',5000)
+        except (OSError,ValueError,RuntimeError,MemoryError) as exc: self.error(exc)
+    def print(self):
+        try:
+            printer=print_labels(self,self.current_sheet(),self.output_labels())
+            if printer: self.printer=printer; self.update_status()
+        except (OSError,ValueError,RuntimeError,MemoryError) as exc: self.error(exc)
+    def closeEvent(self,event):
+        if self.maybe_save(): event.accept()
+        else: event.ignore()
+
+def main():
+    app=QApplication(sys.argv)
+    app.setApplicationName('Quick Label'); app.setApplicationVersion(__version__); app.setOrganizationName('Dietrich AI Labs')
+    window=Window(native_frame='--native-frame' in sys.argv)
+    window.show(); QTimer.singleShot(0,window.fit)
+    return app.exec()
