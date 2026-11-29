@@ -25,6 +25,7 @@ DisableProgramGroupPage=yes
 
 [Files]
 Source: "..\dist\QuickLabel\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\runtime-metadata.json"; DestDir: "{app}\notices"; Flags: ignoreversion
 Source: "..\build\third-party-notices\*"; DestDir: "{app}\notices\third-party"; Flags: ignoreversion recursesubdirs createallsubdirs
 

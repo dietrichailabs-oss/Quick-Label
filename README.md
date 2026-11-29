@@ -34,4 +34,4 @@ See the [user guide](docs/USER-GUIDE.md), [package instructions](docs/PACKAGING.
 
 Projects, templates, imported data and recovery copies stay local during normal application operation. QR content is not opened or fetched. Wi-Fi QR content may contain a plaintext network password; share and store such labels carefully.
 
-The application's license and third-party redistribution review remain pending. The source repository is public; no distribution approval is implied. No public installer has been released.
+Original Quick Label code is licensed under the [MIT License](LICENSE). Third-party dependencies retain their respective licenses; applicable notices and source obligations are handled during packaging. No external platform/API approval is required for the offline scope. No public installer has been released.

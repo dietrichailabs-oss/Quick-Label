@@ -1,6 +1,6 @@
-# QL-ENG-001 — Distribution review dossier (HOLD)
+# QL-ENG-001 — Distribution and third-party packaging checklist
 
-Engineering preliminary review, 2026-11-29. No legal or compliance approval is claimed. Do not distribute installers until the applicable license obligations are satisfied and Chairman authorization is recorded.
+Chairman decision, 2026-11-29: external API/platform compliance is not applicable to Quick Label's offline scope. MIT approved for original Dietrich AI Labs code. No separate external approval gate is required. Engineering remains responsible for the applicable third-party redistribution terms, notices and source provision as part of ordinary packaging acceptance. No installer publication until those requirements, independent QA and Chairman release authorization are satisfied.
 
 ## Scope and dependency evidence
 
@@ -20,9 +20,11 @@ Official references checked:
 
 Engineering recommendation: keep the onedir distribution with replaceable shared libraries, remove unneeded Qt components, retain the exact relevant upstream source and license texts under publisher control, document replacement/rebuild instructions and test that replacement is practical. Do not impose installer terms restricting LGPL rights. Final distribution review must assess the actual complete bundle, including the frozen loader and bundled dependencies.
 
-## Outstanding approval checklist
+## Packaging and release checklist
 
-- [ ] Chairman approves Quick Label's own project license (no license selected by this checkpoint).
+- [x] External API/platform compliance: not applicable to the offline application.
+- [x] Chairman approved MIT for original Quick Label code; LICENSE added.
+- [x] MIT text wired into both installer recipes (successor package verification pending).
 - [ ] Review exact Qt modules, wheel notices, source/relinking and any embedded third-party component licenses.
 - [ ] Review ReportLab, Pillow, qrcode, charset-normalizer, Shiboken, Python runtime, PyInstaller bootloader/build dependencies, Inno Setup, fonts and native libraries; preserve all required notices.
 - [ ] Review dependency advisories and exact build input hashes; current version pins are not a hash lock.

@@ -11,7 +11,9 @@ Status: HOLD. No QA_READY.
 | Actual native desktop interaction | NOT RUN on Windows 10/11, Ubuntu or Lubuntu |
 | Native printer/driver selection, physical scale, scanner | NOT RUN |
 | Commercial sheet physical fit | NOT RUN; EU30011 dimensional discrepancy documented |
-| Distribution license and source custody | HOLD |
+| External API/platform compliance | NOT APPLICABLE — Chairman confirmed |
+| Original project license | MIT — Chairman approved |
+| Third-party packaging notices and source obligations | Pending engineering verification |
 | Retained exact QA artifacts | HOLD |
 
 Successor checks add mouse-driven editor interaction, Qt QPrinter PDF-device output/cancel, malformed document rejection, narrower dependency footprint, preliminary license/file inventory and Linux isolated-network startup. No successor result is claimed until its own CI passes.
