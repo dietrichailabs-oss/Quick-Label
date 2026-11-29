@@ -46,8 +46,8 @@ def _font_text(painter, e, rect, value, points=None):
                      'right': Qt.AlignmentFlag.AlignRight}[e.align]
         painter.drawText(QRectF(rect.x()*factor, rect.y()*factor,
                                 rect.width()*factor, rect.height()*factor),
-                         int(alignment | Qt.AlignmentFlag.AlignVCenter) |
-                         int(Qt.TextFlag.TextWordWrap), value)
+                         (alignment | Qt.AlignmentFlag.AlignVCenter).value |
+                         Qt.TextFlag.TextWordWrap.value, value)
     finally:
         painter.restore()
 
@@ -86,7 +86,7 @@ def _draw_element(p, e):
         w, h = im.width()*ratio, im.height()*ratio
         p.drawImage(QRectF((e.width-w)/2, (e.height-h)/2, w, h), im)
     elif e.kind in ('rectangle', 'circle'):
-        p.setBrush(QColor(e.background) if e.filled else Qt.BrushStyle.NoBrush)
+        p.setBrush(QColor(e.background) if e.filled else QColor(0,0,0,0))
         inset = r.adjusted(.125,.125,-.125,-.125)
         if e.kind == 'rectangle':
             p.drawRect(inset)

@@ -29,7 +29,7 @@ class DesktopTests(unittest.TestCase):
             export_png(png,d,300)
             with Image.open(png) as image:
                 self.assertIn(image.width,(1200,1201)); self.assertIn(image.height,(900,901))
-                self.assertGreater(len(image.getcolors(2_000_000)),1)
+                self.assertTrue(any(lo!=hi for lo,hi in image.convert('RGB').getextrema()))
                 self.assertAlmostEqual(image.info['dpi'][0],300,delta=.2)
     def test_invalid_code_and_overflow(self):
         with self.assertRaises(ValueError):

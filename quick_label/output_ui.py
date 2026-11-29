@@ -1,6 +1,6 @@
 """Sheet setup, batch preview and operating-system print dialog."""
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QPixmap
+from PySide6.QtGui import QPixmap,QPageLayout
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QFormLayout,QDialogButtonBox,
     QDoubleSpinBox,QSpinBox,QComboBox,QLabel,QScrollArea,QHBoxLayout,QPushButton,
     QMessageBox)
@@ -87,13 +87,13 @@ def print_labels(parent,sheet,labels):
     dlg=QPrintDialog(printer,parent)
     # App controls copies; don't silently honor unimplemented page-range/selection modes.
     from PySide6.QtPrintSupport import QAbstractPrintDialog
-    dlg.setOptions(QAbstractPrintDialog.PrintDialogOption.PrintToFile)
+    dlg.setOptions(QAbstractPrintDialog.PrintDialogOption(0))
     if dlg.exec()!=QDialog.DialogCode.Accepted: return None
-    actual=printer.pageLayout().fullRect(printer.pageLayout().units())
-    mm=printer.pageLayout().fullRect(__import__('PySide6.QtGui',fromlist=['QPageLayout']).QPageLayout.Unit.Millimeter)
+    mm=printer.pageLayout().fullRect(QPageLayout.Unit.Millimeter)
     if abs(mm.width()-sheet.width)>.25 or abs(mm.height()-sheet.height)>.25:
         raise ValueError('Selected printer uses a different paper size. Set the matching size before printing.')
     printer.setFullPage(True)
+    printer.setCopyCount(1)
     # Output at the requested size, not scaled to driver margins.
     if QMessageBox.question(parent,'Actual size',
         'Print using actual label dimensions? The printer may clip content outside its printable area.',

@@ -3,7 +3,7 @@ from __future__ import annotations
 from copy import deepcopy
 from pathlib import Path
 from dataclasses import replace
-import sys
+import sys, csv
 
 from PySide6.QtCore import Qt,QSettings,QTimer
 from PySide6.QtGui import QAction,QKeySequence,QShortcut,QColor
@@ -199,7 +199,9 @@ class Window(QMainWindow):
     def record(self,before):
         if before==self.doc: return
         self.undo_items.append(before); self.undo_items=self.undo_items[-40:]; self.redo_items.clear()
-    def dirty(self): return self.doc.dumps()!=self.saved
+    def dirty(self):
+        try: return self.doc.dumps()!=self.saved
+        except (ValueError,TypeError): return True
     def refresh(self,index=None):
         if index is None: index=self.canvas.index
         self.canvas.doc=self.doc; self.canvas.index=index if 0<=index<len(self.doc.elements) else -1
@@ -285,8 +287,12 @@ class Window(QMainWindow):
                       foreground=self.foreground.text(),background=self.background.text(),filled=self.filled.isChecked())
         try: e=replace(self.doc.elements[i],**values).validate()
         except ValueError as exc: self.error(exc); return
-        self.doc.elements[i]=e; self.record(before); self.refresh(i)
+        candidate=self.snapshot(); candidate.elements[i]=e
+        try: candidate.dumps()
+        except (ValueError,TypeError) as exc: self.error(exc); return
+        self.doc=candidate; self.record(before); self.refresh(i)
     def add(self,kind):
+        if len(self.doc.elements)>=1000: self.error('Maximum 1,000 elements per project'); return
         before=self.snapshot()
         w=min(max(.1,self.doc.width-2),45); h=min(max(.1,self.doc.height-2),12)
         e=Element(kind=kind,x=min(1,self.doc.width/10),y=min(1,self.doc.height/10),width=w,height=h)
@@ -304,7 +310,10 @@ class Window(QMainWindow):
         elif kind=='circle': e.width=e.height=min(w,h)
         try: e.validate()
         except ValueError as exc: self.error(exc); return
-        self.doc.elements.append(e); self.record(before); self.refresh(len(self.doc.elements)-1)
+        candidate=Document(self.doc.width,self.doc.height,self.doc.background,[*self.doc.elements,e])
+        try: candidate.dumps()
+        except (ValueError,TypeError) as exc: self.error(exc); return
+        self.doc=candidate; self.record(before); self.refresh(len(self.doc.elements)-1)
     def layer(self,direction):
         i=self.canvas.index; j=i+direction
         if not (0<=i<len(self.doc.elements) and 0<=j<len(self.doc.elements)): return
@@ -368,7 +377,7 @@ class Window(QMainWindow):
         path,_=QFileDialog.getOpenFileName(self,'Import CSV data','','CSV (*.csv)')
         if not path: return
         try: headers,rows=read_csv(path)
-        except (OSError,ValueError,UnicodeError) as exc: self.error(exc); return
+        except (OSError,ValueError,UnicodeError,csv.Error) as exc: self.error(exc); return
         dlg=CsvDialog(headers,rows,self)
         if dlg.exec()!=QDialog.DialogCode.Accepted: return
         self.headers=headers; self.records=rows; self.indices=dlg.indices(); self.csv_refresh()
