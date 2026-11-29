@@ -1,8 +1,16 @@
 """Interactive visual canvas, with the same renderer as output."""
+import math
 from PySide6.QtCore import Qt, QPointF, QRectF, QSize, Signal
 from PySide6.QtGui import QPainter, QColor, QPen
 from PySide6.QtWidgets import QWidget
 from .render import paint_label, element_transform
+
+def ruler_ticks(length_mm,scale,units):
+    """Return major tick positions in mm with labels in the selected unit."""
+    factor=25.4 if units=='in' else 1.0
+    choices=(.125,.25,.5,1,2,5,10,20,50) if units=='in' else (1,2,5,10,20,25,50,100,200,500)
+    step=next((n for n in choices if n*factor*scale>=40),choices[-1])
+    return [(i*step*factor,f'{i*step:g}') for i in range(math.floor(length_mm/(step*factor)+1e-9)+1)]
 
 class Canvas(QWidget):
     selected=Signal(int)
@@ -21,6 +29,7 @@ class Canvas(QWidget):
         self.guides=True
         self.guide_x=None; self.guide_y=None
         self.grid_mm=2
+        self.units='mm'
         self.drag=None
         self.dark=True
         self.setMouseTracking(True)
@@ -28,6 +37,11 @@ class Canvas(QWidget):
 
     @property
     def scale(self): return 96/25.4*self.zoom/100
+
+    def set_units(self,units):
+        self.units=units
+        self.grid_mm=3.175 if units=='in' else 2
+        self.update()
 
     def sizeHint(self):
         return QSize(int(self.doc.width*self.scale)+2*self.margin,
@@ -79,15 +93,14 @@ class Canvas(QWidget):
             if self.guide_y is not None: p.drawLine(QPointF(0,self.guide_y),QPointF(self.doc.width,self.guide_y))
         p.restore()
         p.setPen(QColor('#c2ceda' if self.dark else '#415267'))
-        step=10 if s>=2 else 25
-        for x in range(0,int(self.doc.width)+1,step):
+        for x,label in ruler_ticks(self.doc.width,s,self.units):
             px=origin.x()+x*s
             p.drawLine(QPointF(px,origin.y()-7),QPointF(px,origin.y()-2))
-            p.drawText(QPointF(px+2,origin.y()-10),str(x))
-        for y in range(0,int(self.doc.height)+1,step):
+            p.drawText(QPointF(px+2,origin.y()-10),label)
+        for y,label in ruler_ticks(self.doc.height,s,self.units):
             py=origin.y()+y*s
             p.drawLine(QPointF(origin.x()-7,py),QPointF(origin.x()-2,py))
-            p.drawText(QPointF(max(1,origin.x()-29),py+3),str(y))
+            p.drawText(QPointF(max(1,origin.x()-29),py+3),label)
         p.end()
 
     def mousePressEvent(self,event):

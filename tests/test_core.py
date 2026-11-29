@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from quick_label.model import Document, Element, import_image
 from quick_label.layout import Sheet
-from quick_label.batch import read_csv, generate
+from quick_label.batch import read_csv, generate, batch_plan
 from quick_label.codes import linear_svg, qr_matrix, wifi_payload, validated_value
 from PIL import Image
 
@@ -55,6 +55,20 @@ class CoreTests(unittest.TestCase):
             before=p.read_bytes(); headers,rows=read_csv(p)
             d=Document(elements=[Element(text='{{description}} #{{#}}'),Element(kind='barcode',text='{{part}}')]); labels=list(generate(d,rows,[1],copies=2,start=7))
             self.assertEqual(headers,['part','description']); self.assertEqual(len(labels),2); self.assertEqual(labels[0].elements[0].text,'東京 #7'); self.assertEqual(labels[1].elements[1].text,'P2'); self.assertEqual(p.read_bytes(),before)
+    def test_csv_quantity_and_sequence(self):
+        rows=[{'part':'P1','qty':'2'},{'part':'P2','qty':'0'},{'part':'P3','qty':'3'}]
+        d=Document(elements=[Element(text='{{part}} #{{#}}')])
+        labels=list(generate(d,rows,copies=99,start=10,quantity_field='qty'))
+        self.assertEqual([e.elements[0].text for e in labels],['P1 #10','P1 #10','P3 #11','P3 #11','P3 #11'])
+        self.assertEqual(batch_plan(rows,[2],quantity_field='qty'),[(2,3)])
+    def test_csv_quantity_validation_and_limit(self):
+        for qty in ('','-1','1.5','1001','abc'):
+            with self.subTest(qty=qty),self.assertRaisesRegex(ValueError,'Preview record 2'):
+                batch_plan([{'q':'1'},{'q':qty}],quantity_field='q')
+        with self.assertRaisesRegex(ValueError,'exceeds'):
+            batch_plan([{'q':'4'},{'q':'7'}],quantity_field='q',limit=10)
+        with self.assertRaisesRegex(ValueError,'Preview record 2'):
+            list(generate(Document(elements=[Element(kind='barcode',text='{{part}}')]),[{'part':'OK'},{'part':'東京'}]))
     def test_missing_mapping(self):
         with self.assertRaises(ValueError): list(generate(Document(elements=[Element(text='{{missing}}')]),[{}]))
     def test_bad_csv(self):

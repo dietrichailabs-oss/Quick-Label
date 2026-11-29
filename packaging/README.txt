@@ -40,14 +40,18 @@ store, print and share it only as appropriate.
 4. MAKE LABELS FROM A CSV
 Use a UTF-8 CSV file with unique column headings, for example:
 
-Part,Description,Location
-SAMPLE-001,Sample item,A-01
-SAMPLE-002,Sample item two,A-02
+Part,Description,Location,Quantity
+SAMPLE-001,Sample item,A-01,2
+SAMPLE-002,Sample item two,A-02,5
 
 Select Import CSV, choose the records, then confirm. Select a text,
 barcode or QR element. Insert a field token such as {{Part}}, or use
 {{#}} for sequential numbering. Choose copies per record and sequence
-start. Preview the batch before printing. Blank rows are skipped;
+start. To use quantities from your file, select its quantity column in
+Quantity from CSV instead of fixed copies. A value of zero skips that
+record; each quantity must be a whole number from 0 to 1,000. The
+sequence advances per nonzero record, and its copies share that number.
+Preview the batch before printing. Blank rows are skipped;
 invalid records or codes stop output. Reimport the CSV when reopening
 a saved project; imported CSV data is not saved in the project.
 

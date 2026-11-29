@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBo
 from . import __version__
 from .model import Document,Element,TEMPLATES,import_image
 from .presets import STOCK_PRESETS,design_template
-from .batch import read_csv,generate
+from .batch import read_csv,generate,batch_plan
 from .canvas import Canvas
 from .chrome import TitleBar,WindowBorder
 from .branding import application_icon
@@ -167,6 +167,8 @@ class Window(QMainWindow):
         ll.addLayout(order); ll.addWidget(button('Delete selected',self.delete))
         split.addWidget(left)
         self.canvas=Canvas(self.doc)
+        self.canvas.set_units(self.units)
+        self.snap.setText('Snap (1/8 in)' if self.units=='in' else 'Snap (2 mm)')
         self.scroll=QScrollArea(); self.scroll.setWidgetResizable(True); self.scroll.setWidget(self.canvas)
         split.addWidget(self.scroll)
         right_scroll=QScrollArea(); right_scroll.setWidgetResizable(True); right_scroll.setMinimumWidth(245); right_scroll.setMaximumWidth(355)
@@ -203,7 +205,14 @@ class Window(QMainWindow):
         self.field=QComboBox(); self.field.addItem('Sequence {{#}}','#'); form.addRow('CSV field',self.field)
         form.addRow(button('Insert field token',self.insert_field))
         self.copies=integer(1,1000); self.sequence=integer(0,1_000_000,1)
+        self.quantity=QComboBox(); self.quantity.addItem('Fixed copies',None)
+        form.addRow('Quantity from CSV',self.quantity)
         form.addRow('Copies / record',self.copies); form.addRow('Sequence start',self.sequence)
+        self.batch_count=QLabel(); self.batch_count.setWordWrap(True); self.batch_count.setTextFormat(Qt.TextFormat.PlainText)
+        rp.addWidget(self.batch_count)
+        self.quantity.currentIndexChanged.connect(self.batch_count_refresh)
+        self.copies.valueChanged.connect(self.batch_count_refresh)
+        self.batch_count_refresh()
         rp.addStretch()
         right_scroll.setWidget(right); split.addWidget(right_scroll)
         split.setStretchFactor(0,0); split.setStretchFactor(1,1); split.setStretchFactor(2,0); split.setSizes([195,680,295])
@@ -252,13 +261,14 @@ class Window(QMainWindow):
     def display_value(self,mm): return mm/25.4 if self.units=='in' else mm
     def mm(self,display): return display*25.4 if self.units=='in' else display
     def unit_changed(self,value):
-        self.units=value; self.settings.setValue('units',value); self.refresh()
+        self.units=value; self.settings.setValue('units',value); self.canvas.set_units(value)
+        self.snap.setText('Snap (1/8 in)' if value=='in' else 'Snap (2 mm)'); self.refresh()
     def update_status(self):
         name=self.path.name if self.path else 'Untitled'
         modified=self.dirty()
         self.setWindowTitle(f'Quick Label — {name}'+(' *' if modified else ''))
         if not self.native_frame: self.titlebar.title.setText(f'Quick Label  ·  {name}'+(' *' if modified else ''))
-        self.statusBar().showMessage(f'{self.display_value(self.doc.width):.3f} × {self.display_value(self.doc.height):.3f} {self.units}   |   Zoom {self.zoom.value()}%   |   Rulers: mm   |   Printer: {self.printer}')
+        self.statusBar().showMessage(f'{self.display_value(self.doc.width):.3f} × {self.display_value(self.doc.height):.3f} {self.units}   |   Zoom {self.zoom.value()}%   |   Rulers: {self.units}   |   Printer: {self.printer}')
         self.undo_btn.setEnabled(bool(self.undo_items)); self.redo_btn.setEnabled(bool(self.redo_items))
     def select(self,index):
         if self.loading: return
@@ -418,17 +428,38 @@ class Window(QMainWindow):
         except (OSError,ValueError,UnicodeError,csv.Error) as exc: self.error(exc); return
         dlg=CsvDialog(headers,rows,self)
         if dlg.exec()!=QDialog.DialogCode.Accepted: return
-        self.headers=headers; self.records=rows; self.indices=dlg.indices(); self.csv_refresh()
+        self.headers=headers; self.records=rows; self.indices=dlg.indices(); self.csv_refresh(reset_quantity=True)
     def choose_records(self):
         if not self.headers: return
         dlg=CsvDialog(self.headers,self.records,self,self.indices)
         if dlg.exec()==QDialog.DialogCode.Accepted: self.indices=dlg.indices(); self.csv_refresh()
     def clear_csv(self):
         self.headers=[]; self.records=[]; self.indices=[]; self.csv_refresh()
-    def csv_refresh(self):
+    def csv_refresh(self,reset_quantity=False):
         self.csv_label.setText(f'{len(self.indices)} of {len(self.records)} records selected' if self.headers else 'No CSV loaded')
         self.field.clear(); self.field.addItem('Sequence {{#}}','#')
         for h in self.headers: self.field.addItem(h,h)
+        previous=None if reset_quantity else self.quantity.currentData()
+        self.quantity.blockSignals(True)
+        try:
+            self.quantity.clear(); self.quantity.addItem('Fixed copies',None)
+            for h in self.headers: self.quantity.addItem(h,h)
+            index=self.quantity.findData(previous)
+            self.quantity.setCurrentIndex(max(0,index))
+        finally: self.quantity.blockSignals(False)
+        self.quantity.setEnabled(bool(self.headers))
+        self.batch_count_refresh()
+    def batch_count_refresh(self,*_):
+        mapped=self.quantity.currentData()
+        self.copies.setEnabled(mapped is None)
+        try:
+            if self.headers:
+                plan=batch_plan(self.records,self.indices,self.copies.value(),mapped)
+                count=sum(n for _,n in plan)
+            else: count=self.copies.value()
+            self.batch_count.setText(f'{count:,} label(s) selected for output')
+        except ValueError as exc:
+            self.batch_count.setText(str(exc))
     def insert_field(self):
         if not 0<=self.canvas.index<len(self.doc.elements): self.error('Select an element first'); return
         if self.doc.elements[self.canvas.index].kind not in ('text','barcode','qr'):
@@ -438,8 +469,7 @@ class Window(QMainWindow):
         self.apply_element()
     def output_labels(self):
         if self.headers:
-            if len(self.indices)*self.copies.value()>10000: raise ValueError('Limit batches to 10,000 labels per output')
-            return list(generate(self.doc,self.records,self.indices,self.copies.value(),self.sequence.value()))
+            return list(generate(self.doc,self.records,self.indices,self.copies.value(),self.sequence.value(),quantity_field=self.quantity.currentData()))
         if any('{{' in e.text for e in self.doc.elements if e.kind in ('text','barcode','qr')):
             if any('{{#}}' in e.text for e in self.doc.elements):
                 return list(generate(self.doc,[{} for _ in range(self.copies.value())],start=self.sequence.value()))

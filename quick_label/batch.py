@@ -20,21 +20,49 @@ def read_csv(path):
         rows.append(dict(zip(headers,row)))
     return headers,rows
 
-def generate(doc,rows,indices=None,copies=1,start=1):
-    if type(copies) is not int or not 1<=copies<=1000 or type(start) is not int or start<0: raise ValueError('Invalid batch options')
+def batch_plan(rows,indices=None,copies=1,quantity_field=None,limit=10000):
+    """Validate the entire selection and quantity budget before yielding labels."""
+    if type(copies) is not int or not 1<=copies<=1000:
+        raise ValueError('Copies must be an integer from 1 to 1,000')
+    if type(limit) is not int or not 1<=limit<=100000:
+        raise ValueError('Invalid batch limit')
     selected=list(range(len(rows))) if indices is None else list(indices)
-    if len(selected)*copies>100000: raise ValueError('Batch too large')
-    for seq,idx in enumerate(selected,start):
-        if type(idx) is not int or not 0<=idx<len(rows): raise ValueError('Invalid record selection')
-        record=rows[idx]; fields={**record,'#':str(seq)}
+    plan=[]; total=0
+    for idx in selected:
+        if type(idx) is not int or not 0<=idx<len(rows):
+            raise ValueError('Invalid record selection')
+        count=copies
+        if quantity_field is not None:
+            raw=rows[idx].get(quantity_field)
+            if not isinstance(raw,str) or not re.fullmatch(r'[0-9]{1,4}',raw.strip()):
+                raise ValueError(f'Preview record {idx+1}: quantity must be a whole number from 0 to 1,000')
+            count=int(raw.strip())
+            if count>1000:
+                raise ValueError(f'Preview record {idx+1}: quantity exceeds 1,000')
+        if count==0: continue
+        total+=count
+        if total>limit:
+            raise ValueError(f'Batch exceeds {limit:,} labels; select fewer records or quantities')
+        plan.append((idx,count))
+    return plan
+
+def generate(doc,rows,indices=None,copies=1,start=1,quantity_field=None,limit=10000):
+    if type(start) is not int or not 0<=start<=1_000_000:
+        raise ValueError('Sequence start must be between 0 and 1,000,000')
+    plan=batch_plan(rows,indices,copies,quantity_field,limit)
+    for seq,(idx,count) in enumerate(plan,start):
+        fields={**rows[idx],'#':str(seq)}
         def substitute(m):
             if m[1] not in fields: raise ValueError(f'Unmapped field: {m[1]}')
             return fields[m[1]]
-        els=[]
-        for e in doc.elements:
-            v=replace(e,text=TOKEN.sub(substitute,e.text)) if e.kind in ('text','barcode','qr') else replace(e)
-            if v.kind=='barcode': validated_value(v.barcode,v.text)
-            if v.kind=='qr': qr_matrix(v.text)
-            els.append(v)
-        result=Document(doc.width,doc.height,doc.background,els).validate()
-        for _ in range(copies): yield result
+        try:
+            els=[]
+            for e in doc.elements:
+                v=replace(e,text=TOKEN.sub(substitute,e.text)) if e.kind in ('text','barcode','qr') else replace(e)
+                if v.kind=='barcode': validated_value(v.barcode,v.text)
+                if v.kind=='qr': qr_matrix(v.text)
+                els.append(v)
+            result=Document(doc.width,doc.height,doc.background,els,doc.sheet).validate()
+        except (ValueError,TypeError) as exc:
+            raise ValueError(f'Preview record {idx+1}: {exc}') from exc
+        for _ in range(count): yield result

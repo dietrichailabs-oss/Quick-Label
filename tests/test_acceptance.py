@@ -69,6 +69,37 @@ class AcceptanceTests(unittest.TestCase):
                 self.assertFalse(w.window_border.edges(QPoint(w.width()//2,w.height()//2)))
             finally:
                 w.saved=w.doc.dumps(); w.close()
+    def test_rulers_change_units_without_changing_geometry(self):
+        from quick_label.canvas import ruler_ticks
+        ticks_in=ruler_ticks(50.8,4,'in')
+        self.assertEqual([label for _,label in ticks_in],['0','0.5','1','1.5','2'])
+        for (actual,_),expected in zip(ticks_in,(0,12.7,25.4,38.1,50.8)): self.assertAlmostEqual(actual,expected)
+        ticks=ruler_ticks(50.8,4,'mm')
+        self.assertEqual(ticks,[(0.0,'0'),(10.0,'10'),(20.0,'20'),(30.0,'30'),(40.0,'40'),(50.0,'50')])
+        with tempfile.TemporaryDirectory() as td:
+            w=Window(native_frame=True,library_root=td)
+            try:
+                initial=w.doc.dumps()
+                w.unit.setCurrentText('in')
+                self.assertEqual(w.canvas.units,'in')
+                self.assertAlmostEqual(w.canvas.grid_mm,3.175)
+                w.unit.setCurrentText('mm')
+                self.assertEqual(w.doc.dumps(),initial)
+            finally:
+                w.saved=w.doc.dumps(); w.close()
+    def test_csv_quantity_ui(self):
+        with tempfile.TemporaryDirectory() as td:
+            w=Window(native_frame=True,library_root=td)
+            try:
+                w.headers=['part','qty']; w.records=[{'part':'SAMPLE','qty':'3'}]; w.indices=[0]; w.csv_refresh()
+                w.quantity.setCurrentText('qty')
+                self.assertFalse(w.copies.isEnabled())
+                self.assertEqual(len(w.output_labels()),3)
+                self.assertIn('3 label(s)',w.batch_count.text())
+                w.clear_csv()
+                self.assertTrue(w.copies.isEnabled())
+            finally:
+                w.saved=w.doc.dumps(); w.close()
     def test_invalid_project_fields(self):
         for raw in ('{"schema":1,"schema":2}', '{"schema":2,"width":1,"height":1,"background":"#ffffff","elements":[{"kind":[]}],"sheet":null}', '{"schema":2,"width":1,"height":1,"background":"#ffffff","elements":[{"barcode":[]}],"sheet":null}'):
             with self.subTest(raw=raw),self.assertRaises(ValueError): Document.loads(raw)

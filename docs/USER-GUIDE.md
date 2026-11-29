@@ -23,7 +23,7 @@ For QR, enter text or a URL, or choose Configure QR content to create contact or
 
 ## Generate multiple labels from CSV
 
-Save your table as UTF-8 CSV with unique column headings. Import CSV, select rows and confirm. Select a text, barcode or QR element, choose a field and insert the field token into its content; the literal token {{#}} inserts a sequence number. Set copies per record and the sequence start. Preview before printing. Blank rows are skipped; malformed records or invalid codes stop output rather than silently producing bad labels. Current CSV data and selection are session-only; reimport the CSV after reopening a project.
+Save your table as UTF-8 CSV with unique column headings. Import CSV, select rows and confirm. Select a text, barcode or QR element, choose a field and insert the field token into its content; the literal token {{#}} inserts a sequence number. Set copies per record and the sequence start, or select Quantity from CSV to use an optional quantity column instead of fixed copies. Zero quantities skip a record; quantities must be whole numbers from 0 to 1,000. Sequence numbers advance per nonzero record, and its copies share that number. The output count and record-level quantity errors appear in the batch panel. Preview before printing. Blank rows are skipped; malformed records or invalid codes stop output rather than silently producing bad labels. Current CSV data and selection are session-only; reimport the CSV after reopening a project.
 
 ## Export and reuse
 
