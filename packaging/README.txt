@@ -1,10 +1,23 @@
-QUICK LABEL — WINDOWS INSTALLATION AND USER GUIDE
+QUICK LABEL — WINDOWS AND LINUX INSTALLATION AND USER GUIDE
 Dietrich AI Labs
 
 1. INSTALL
+Windows:
 Extract All from the ZIP into a normal folder. Run the included setup EXE.
 Follow the installer prompts, then open Quick Label from the Start menu.
-No Python installation, account or Internet connection is required.
+Linux (Ubuntu/Lubuntu amd64):
+Open a terminal in the folder containing the downloaded .deb package.
+Run the following, replacing the example filename with the exact name
+of the downloaded package:
+
+  sudo apt install ./quick-label_1.0.0_amd64.deb
+
+Open Quick Label from your application menu, or run quick-label.
+Installation may require Internet access to obtain missing OS libraries.
+The application itself needs no account, Python setup or Internet access.
+On Linux, this same guide is installed at:
+  /usr/share/doc/quick-label/README.txt
+
 Use only the official, approved download. Verify its published SHA-256
 if needed. Do not install unknown or unexpectedly modified copies.
 
@@ -61,10 +74,12 @@ Recovery is not a substitute for saving. Unapplied edits may be lost.
 Back up existing projects before an upgrade.
 
 7. REMOVE OR TROUBLESHOOT
-Use Windows Settings > Apps > Installed apps (Apps & features on Windows
-10) to uninstall Quick Label. User projects are stored separately.
-If integrated window controls do not work correctly, run QuickLabel.exe
-with the --native-frame option from the installed application folder.
+Windows: Use Settings > Apps > Installed apps (Apps & features on
+Windows 10) to uninstall Quick Label. For window-control issues, run
+QuickLabel.exe --native-frame from the installed application folder.
+Linux: Run sudo apt remove quick-label to uninstall. For window-control
+issues, run quick-label --native-frame in a terminal.
+User projects are stored separately on both platforms.
 For misaligned output, verify paper dimensions, actual-size printing,
 calibration offsets and the installed printer driver.
 

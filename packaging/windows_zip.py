@@ -53,7 +53,7 @@ def main():
     parser.add_argument('installer',type=Path)
     parser.add_argument('output',type=Path)
     args=parser.parse_args()
-    hashes=build(args.installer,args.output,ROOT/'packaging'/'README-WINDOWS.txt',ROOT/'LICENSE')
+    hashes=build(args.installer,args.output,ROOT/'packaging'/'README.txt',ROOT/'LICENSE')
     print(f'Installer SHA-256: {hashes["installer"]}')
     print(f'Windows ZIP SHA-256: {hashes["zip"]}')
     print('ZIP contents and exact installer bytes verified.')

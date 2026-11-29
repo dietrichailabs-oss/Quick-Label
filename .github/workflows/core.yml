@@ -101,6 +101,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Baseline fixture creation failed' }
           Check-Exe $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$target`"")
           Check-Exe (Join-Path $target 'QuickLabel.exe') '--smoke-test'
+          if ((Get-FileHash (Join-Path $target 'README.txt')).Hash -ne (Get-FileHash 'packaging/README.txt').Hash) { throw 'Installed README differs from shared guide' }
+          Write-Host 'Windows installed shared README: verified'
           Check-Exe (Join-Path $target 'QuickLabel.exe') @('--verify-upgrade-fixture',('"'+$fixture+'"'))
           Write-Host 'Windows installed dev3: schema-1 project, template, recovery, preferences preserved'
           $uninstaller = Join-Path $target 'unins000.exe'
@@ -128,6 +130,9 @@ jobs:
           sha256sum "$pkg"
           dpkg-deb -I "$pkg"
           sudo apt-get install -y "./$pkg"
+          cmp packaging/README.txt /usr/share/doc/quick-label/README.txt
+          sha256sum /usr/share/doc/quick-label/README.txt
+          echo 'Linux installed shared README: verified'
           quick-label --smoke-test
           quick-label --verify-upgrade-fixture "$fixture"
           echo 'Linux installed dev3: schema-1 project, template, recovery, preferences preserved'
