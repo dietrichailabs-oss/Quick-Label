@@ -2,7 +2,7 @@
 import re
 from functools import lru_cache
 from reportlab.graphics.barcode import createBarcodeDrawing
-from reportlab.graphics import renderSVG
+from reportlab.graphics.shapes import Group, Rect
 import qrcode
 
 def gtin_check(body):
@@ -26,13 +26,48 @@ def validated_value(fmt,value):
     return value
 
 @lru_cache(maxsize=128)
-def linear_svg(fmt,value):
+def linear_bars(fmt,value):
+    """Return black rectangles (x, y, w, h) in point units, with quiet zones.
+
+    Consume the trusted ReportLab generator's expanded vector primitives instead
+    of asking a second renderer to interpret its SVG. Retail UPC-A output from
+    ReportLab may omit trailing quiet space, so normalize both edges explicitly.
+    """
     v=validated_value(fmt,value)
     names={'Code39':'Standard39','Code128':'Code128','UPC-A':'UPCA','EAN-13':'EAN13','EAN-8':'EAN8'}
+    # Conservative initial minimum X dimension (approx. 0.339 mm).
     opts={'value':v,'barWidth':0.96,'barHeight':40,'humanReadable':False,'quiet':True}
     if fmt=='Code39': opts['checksum']=False
     d=createBarcodeDrawing(names[fmt],**opts)
-    return renderSVG.drawToString(d).encode('utf-8'),d.width,d.height
+    def visit(node):
+        if isinstance(node,Group):
+            if tuple(node.transform)!=(1,0,0,1,0,0):
+                raise ValueError('Unexpected barcode geometry transform')
+            for child in node.contents:
+                yield from visit(child)
+        elif isinstance(node,Rect):
+            if node.fillColor is not None:
+                if (node.fillColor.red,node.fillColor.green,node.fillColor.blue)!=(0,0,0):
+                    raise ValueError('Unexpected barcode fill color')
+                if node.width<=0 or node.height<=0: raise ValueError('Invalid barcode rectangle')
+                yield (node.x,d.height-node.y-node.height,node.width,node.height)
+        else:
+            raise ValueError('Unexpected barcode vector primitive')
+    bars=tuple(visit(d.expandUserNodes()))
+    if not bars: raise ValueError('Barcode generator returned no bars')
+    left=min(x for x,y,w,h in bars)
+    right=max(x+w for x,y,w,h in bars)
+    quiet=max(18.0,11*opts['barWidth'])
+    width=right-left+2*quiet
+    return tuple((x-left+quiet,y,w,h) for x,y,w,h in bars),width,d.height
+
+@lru_cache(maxsize=128)
+def linear_svg(fmt,value):
+    """Compatibility SVG output: standalone local geometry, no external DTD."""
+    bars,w,h=linear_bars(fmt,value)
+    rects=''.join(f'<rect x="{x:.8f}" y="{y:.8f}" width="{bw:.8f}" height="{bh:.8f}"/>' for x,y,bw,bh in bars)
+    svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><g fill="black">{rects}</g></svg>'
+    return svg.encode('utf-8'),w,h
 
 def qr_matrix(value):
     if not isinstance(value,str) or not value or len(value.encode('utf-8'))>2048: raise ValueError('QR requires 1–2048 UTF-8 bytes')

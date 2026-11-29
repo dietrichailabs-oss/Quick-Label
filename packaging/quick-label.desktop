@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Quick Label
+Comment=Design and print labels locally
+Exec=/usr/bin/quick-label
+Icon=quick-label
+Terminal=false
+Type=Application
+Categories=Office;Graphics;

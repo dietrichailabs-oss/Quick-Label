@@ -12,12 +12,11 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QRectF, QSizeF, QMarginsF, QByteArray, QPointF
+from PySide6.QtCore import Qt, QRectF, QSizeF, QMarginsF, QPointF
 from PySide6.QtGui import (QPainter, QColor, QPen, QFont, QImage, QPageSize,
                            QPageLayout, QPdfWriter, QTransform)
-from PySide6.QtSvg import QSvgRenderer
 from .model import Document, Element
-from .codes import linear_svg, qr_matrix
+from .codes import linear_bars, qr_matrix
 from .layout import Sheet
 
 MM_PER_POINT = 25.4 / 72
@@ -54,14 +53,14 @@ def _font_text(painter, e, rect, value, points=None):
 def code_geometry(e):
     """Conservative initial geometry guard, not a certification of scanability."""
     if e.kind == 'barcode':
-        raw, w, h = linear_svg(e.barcode, e.text)
+        raw, w, h = linear_bars(e.barcode, e.text)
         w *= MM_PER_POINT
         h *= MM_PER_POINT
         caption = max(3.2, e.font_size * MM_PER_POINT * 1.35)
         scale = min(e.width / w, (e.height - caption) / h)
         if scale < 1:
             raise ValueError(f'{e.barcode} needs at least {w:.2f} × {h+caption:.2f} mm')
-        return raw, w*scale, h*scale, caption
+        return tuple((x*MM_PER_POINT*scale,y*MM_PER_POINT*scale,bw*MM_PER_POINT*scale,bh*MM_PER_POINT*scale) for x,y,bw,bh in raw), w*scale, h*scale, caption
     matrix = qr_matrix(e.text)
     size = min(e.width, e.height)
     if size / len(matrix) < 0.4:
@@ -98,10 +97,12 @@ def _draw_element(p, e):
         data,w,h,caption = code_geometry(e)
         # Barcode quiet zones must remain opaque white.
         p.fillRect(r, QColor('white'))
-        renderer = QSvgRenderer(QByteArray(data))
-        if not renderer.isValid():
-            raise ValueError('Generated barcode SVG is invalid')
-        renderer.render(p, QRectF((e.width-w)/2,(e.height-h-caption)/2,w,h))
+        p.setRenderHint(QPainter.RenderHint.Antialiasing,False)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor('black'))
+        x0,y0=(e.width-w)/2,(e.height-h-caption)/2
+        for x,y,bw,bh in data:
+            p.drawRect(QRectF(x0+x,y0+y,bw,bh))
         from dataclasses import replace
         label = replace(e, align='center', foreground='#000000')
         _font_text(p,label,QRectF(0,(e.height+h-caption)/2,e.width,caption),e.text)

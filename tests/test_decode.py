@@ -5,12 +5,21 @@ from PySide6.QtWidgets import QApplication
 from PIL import Image
 import zxingcpp
 from quick_label.model import Document,Element
+from quick_label.codes import linear_bars
 from quick_label.render import raster_page,pages_for,single_sheet
 
 class DecodeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app=QApplication.instance() or QApplication([])
+    def test_vector_geometry_quiet_zones(self):
+        for fmt,value in [('Code128','PART-0001'),('Code39','ABC-123'),('UPC-A','036000291452'),('EAN-13','4006381333931'),('EAN-8','96385074')]:
+            with self.subTest(fmt=fmt):
+                bars,w,h=linear_bars(fmt,value)
+                self.assertGreater(len(bars),10)
+                self.assertGreaterEqual(min(x for x,y,bw,bh in bars),17.999)
+                self.assertGreaterEqual(w-max(x+bw for x,y,bw,bh in bars),17.999)
+                self.assertTrue(all(y>=-1e-6 and y+bh<=h+1e-6 for x,y,bw,bh in bars))
     def test_rendered_codes_decode(self):
         fixtures=[('Code128','PART-0001'),('Code39','ABC-123'),('UPC-A','036000291452'),('EAN-13','4006381333931'),('EAN-8','96385074'),('qr','Quick Label synthetic QR')]
         for fmt,value in fixtures:
