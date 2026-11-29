@@ -28,6 +28,7 @@ jobs:
       - run: python -m compileall -q quick_label tests
       - run: python -m unittest discover -s tests -v
   packages:
+    timeout-minutes: 20
     needs: desktop
     # Public PRs from forks must not execute package/install jobs.
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -75,42 +76,59 @@ jobs:
       - run: python packaging/inventory.py frozen
       - name: Windows frozen and installed executable smoke
         if: runner.os == 'Windows'
+        timeout-minutes: 12
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          function Check-Exe($exe, $arguments) {
-            $p = Start-Process -FilePath $exe -ArgumentList $arguments -Wait -PassThru
-            if ($p.ExitCode -ne 0) { throw "Process failed: $exe ($($p.ExitCode))" }
+          function Check-Exe($label, $exe, $arguments, $seconds = 120) {
+            Write-Host "START: $label"
+            $log = Join-Path $env:RUNNER_TEMP ("ql-diagnostic-" + $label + ".txt")
+            Remove-Item $log -ErrorAction SilentlyContinue
+            $env:QL_DIAGNOSTIC_LOG = $log
+            $p = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
+            try {
+              if (!$p.WaitForExit($seconds * 1000)) {
+                & taskkill.exe /PID $p.Id /T /F | Out-Host
+                throw "TIMEOUT: $label after $seconds seconds"
+              }
+              $p.Refresh()
+              if ($p.ExitCode -ne 0) { throw "FAIL: $label ($($p.ExitCode))" }
+              Write-Host "PASS: $label"
+            } finally {
+              if (Test-Path $log) { Get-Content $log | Out-Host }
+              Remove-Item Env:QL_DIAGNOSTIC_LOG -ErrorAction SilentlyContinue
+              $p.Dispose()
+            }
           }
-          Check-Exe (Resolve-Path 'dist/QuickLabel/QuickLabel.exe').Path '--smoke-test'
+          Check-Exe 'current-frozen-smoke' (Resolve-Path 'dist/QuickLabel/QuickLabel.exe').Path '--smoke-test'
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { throw 'Inno Setup 6 not available on runner' }
           $baseline = Join-Path $env:RUNNER_TEMP 'ql-baseline'
-          & $iscc (Join-Path $baseline 'packaging/quick-label.iss')
-          if ($LASTEXITCODE -ne 0) { throw 'Baseline Inno compiler failed' }
-          & $iscc packaging/quick-label.iss
-          if ($LASTEXITCODE -ne 0) { throw 'Inno compiler failed' }
+          Check-Exe 'baseline-compiler' $iscc ('"' + (Join-Path $baseline 'packaging/quick-label.iss') + '"') 180
+          Check-Exe 'current-compiler' $iscc ('"' + (Resolve-Path 'packaging/quick-label.iss').Path + '"') 180
           $oldSetup = (Resolve-Path (Join-Path $baseline 'packages/QuickLabel-0.1.0-dev1-Windows-x64-UNSIGNED.exe')).Path
           $setup = (Resolve-Path 'packages/QuickLabel-0.1.0-dev3-Windows-x64-UNSIGNED.exe').Path
           Get-FileHash $setup -Algorithm SHA256 | Format-List
           $target = Join-Path $env:RUNNER_TEMP 'QuickLabel-install'
           $fixture = Join-Path $env:RUNNER_TEMP 'ql-upgrade-fixture.json'
-          Check-Exe $oldSetup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="'+$target+'"'))
-          Check-Exe (Join-Path $target 'QuickLabel.exe') '--smoke-test'
+          Check-Exe 'baseline-install' $oldSetup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="'+$target+'"'))
+          Check-Exe 'baseline-installed-smoke' (Join-Path $target 'QuickLabel.exe') '--smoke-test'
+          Write-Host 'START: seed-upgrade-fixture'
           python packaging/seed_upgrade.py $baseline $fixture
           if ($LASTEXITCODE -ne 0) { throw 'Baseline fixture creation failed' }
-          Check-Exe $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$target`"")
-          Check-Exe (Join-Path $target 'QuickLabel.exe') '--smoke-test'
+          Check-Exe 'current-upgrade-install' $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$target`"")
+          Check-Exe 'current-installed-smoke' (Join-Path $target 'QuickLabel.exe') '--smoke-test'
           if ((Get-FileHash (Join-Path $target 'README.txt')).Hash -ne (Get-FileHash 'packaging/README.txt').Hash) { throw 'Installed README differs from shared guide' }
           Write-Host 'Windows installed shared README: verified'
-          Check-Exe (Join-Path $target 'QuickLabel.exe') @('--verify-upgrade-fixture',('"'+$fixture+'"'))
+          Check-Exe 'verify-upgrade-fixture' (Join-Path $target 'QuickLabel.exe') @('--verify-upgrade-fixture',('"'+$fixture+'"'))
           Write-Host 'Windows installed dev3: schema-1 project, template, recovery, preferences preserved'
           $uninstaller = Join-Path $target 'unins000.exe'
-          Check-Exe $uninstaller @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
+          Check-Exe 'uninstall' $uninstaller @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
           if (Test-Path (Join-Path $target 'QuickLabel.exe')) { throw 'Uninstall left executable' }
           python packaging/verify_upgrade.py $fixture
           if ($LASTEXITCODE -ne 0) { throw 'User data retention after removal failed' }
           Write-Host 'Windows uninstall: user data preserved'
+          Write-Host 'START: Windows ZIP validation'
           python packaging/windows_zip.py $setup packages/QuickLabel-0.1.0-dev3-Windows-x64-UNSIGNED.zip
           if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP validation failed' }
       - name: Linux frozen and installed executable smoke
