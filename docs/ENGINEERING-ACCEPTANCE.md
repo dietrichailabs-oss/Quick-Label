@@ -4,7 +4,7 @@ Status: HOLD. No QA_READY.
 
 | Gate | Evidence at dev2 baseline |
 |---|---|
-| Regression tests and six independent barcode/QR decodes | Windows and Ubuntu hosted 30/30 |
+| Regression tests and six independent barcode/QR decodes | Windows and Ubuntu hosted 42/42 (compact-layout checkpoint) |
 | Windows/Linux install, run and remove | Hosted PASS |
 | Schema-1 to dev2 project, recovery, templates, settings | Hosted PASS |
 | Ubuntu virtual X11 | PASS, not a physical desktop |
@@ -14,7 +14,7 @@ Status: HOLD. No QA_READY.
 | External API/platform compliance | NOT APPLICABLE — Chairman confirmed |
 | Original project license | MIT — Chairman approved |
 | Third-party packaging notices and source obligations | Pending engineering verification |
-| Retained exact QA artifacts | HOLD |
+| Retained exact QA artifacts | HOLD; local custody procedure in QA-CUSTODY.md |
 
 Successor checks add mouse-driven editor interaction, Qt QPrinter PDF-device output/cancel, malformed document rejection, narrower dependency footprint, preliminary license/file inventory and Linux isolated-network startup. No successor result is claimed until its own CI passes.
 

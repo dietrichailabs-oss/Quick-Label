@@ -131,6 +131,8 @@ jobs:
           Write-Host 'START: Windows ZIP validation'
           python packaging/windows_zip.py $setup packages/QuickLabel-0.1.0-dev3-Windows-x64-UNSIGNED.zip
           if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP validation failed' }
+          python packaging/stage_candidate.py --platform windows --installer $setup --zip packages/QuickLabel-0.1.0-dev3-Windows-x64-UNSIGNED.zip --output (Join-Path $env:RUNNER_TEMP 'ql-custody-windows')
+          if ($LASTEXITCODE -ne 0) { throw 'Windows custody staging failed' }
       - name: Linux frozen and installed executable smoke
         if: runner.os == 'Linux'
         shell: bash
@@ -163,6 +165,7 @@ jobs:
           test ! -e /opt/quick-label/QuickLabel
           python packaging/verify_upgrade.py "$fixture"
           echo 'Linux uninstall: user data preserved'
+          python packaging/stage_candidate.py --platform linux --installer "$pkg" --output "$RUNNER_TEMP/ql-custody-linux"
       - name: Report inventory summary
         shell: bash
         run: |

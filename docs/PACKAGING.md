@@ -29,3 +29,7 @@ Dev3 Windows package jobs began stalling in the combined frozen/installed smoke 
 ## Windows compact layout correction
 
 Run 46322385718 exposed the frozen Windows startup assertion: measured minimum width 1,149 px, target 1,000 px. The previous modal failure is now visible. The successor contains independently scrollable command/design rows, scrollable side panels, a compact template selector, and a title label that no longer forces the window to widen for a long filename. The original 1,000 px guard remains; actual resizing to 950 px is tested in the packaged smoke test and regression tests cover both title-bar modes and themes. This is a targeted layout correction, pending Windows package execution.
+
+## Local custody
+
+Use the verified staging procedure in [QA-CUSTODY.md](QA-CUSTODY.md). CI stages into a disposable local folder without upload; persistent authorized nonpublic storage remains required before QA handoff.
