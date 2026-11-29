@@ -18,6 +18,7 @@ from .presets import STOCK_PRESETS,design_template
 from .batch import read_csv,generate
 from .canvas import Canvas
 from .chrome import TitleBar
+from .branding import application_icon
 from .csv_ui import CsvDialog
 from .output_ui import SheetDialog,preview,print_labels
 from .render import export_pdf,export_png,single_sheet
@@ -97,6 +98,7 @@ class Window(QMainWindow):
     def __init__(self,native_frame=False,library_root=None):
         super().__init__()
         self.setWindowTitle('Quick Label')
+        self.setWindowIcon(application_icon())
         self.resize(1250,800); self.setMinimumSize(850,540)
         if not native_frame:
             self.setWindowFlag(Qt.WindowType.FramelessWindowHint,True)

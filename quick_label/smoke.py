@@ -19,6 +19,7 @@ def main():
         w=Window(native_frame=True,library_root=root/'library')
         try:
             w.show(); app.processEvents()
+            assert not w.windowIcon().isNull()
             d=inventory_sample()
             d.save(root/'sample.qlabel')
             assert Document.open(root/'sample.qlabel').dumps()==d.dumps()

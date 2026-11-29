@@ -56,6 +56,7 @@ class DesktopTests(unittest.TestCase):
         w=Window(native_frame=False)
         try:
             self.assertIsNotNone(w.titlebar)
+            self.assertFalse(w.windowIcon().isNull())
             w.show(); self.app.processEvents()
             w.toggle_theme(); self.assertIsNotNone(w.canvas)
         finally:

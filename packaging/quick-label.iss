@@ -1,6 +1,6 @@
 ; Engineering-only unsigned build; not a public release.
 #define AppName "Quick Label"
-#define AppVersion "0.1.0-dev1"
+#define AppVersion "0.1.0-dev2"
 [Setup]
 AppId={{CBA782BF-5EA0-493A-90D1-22546757EB15}
 AppName={#AppName}
@@ -13,7 +13,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir=..\packages
-OutputBaseFilename=QuickLabel-0.1.0-dev1-Windows-x64-UNSIGNED
+OutputBaseFilename=QuickLabel-0.1.0-dev2-Windows-x64-UNSIGNED
+SetupIconFile=..\build\quick-label.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

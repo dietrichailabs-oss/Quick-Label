@@ -8,6 +8,9 @@ class TitleBar(QWidget):
         self.window=window
         self.setObjectName('titleBar')
         layout=QHBoxLayout(self); layout.setContentsMargins(12,4,4,4)
+        icon=QLabel(); icon.setPixmap(window.windowIcon().pixmap(24,24))
+        icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        layout.addWidget(icon)
         self.title=QLabel('Quick Label  ·  Dietrich AI Labs')
         self.title.setObjectName('appTitle')
         self.title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
