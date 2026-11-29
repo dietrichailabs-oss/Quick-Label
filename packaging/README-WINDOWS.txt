@@ -1,0 +1,79 @@
+QUICK LABEL — WINDOWS INSTALLATION AND USER GUIDE
+Dietrich AI Labs
+
+1. INSTALL
+Extract All from the ZIP into a normal folder. Run the included setup EXE.
+Follow the installer prompts, then open Quick Label from the Start menu.
+No Python installation, account or Internet connection is required.
+Use only the official, approved download. Verify its published SHA-256
+if needed. Do not install unknown or unexpectedly modified copies.
+
+2. CREATE A LABEL
+Choose New, a built-in template, or enter custom dimensions. Select mm or
+inches. Add text, a barcode, QR code, image, rectangle, circle or line.
+Drag items and resize using the handle. Select an item to edit its
+position, dimensions, rotation, fonts and colors in the properties panel.
+Apply the settings before switching items. Use Undo/Redo as needed.
+Choose Save to create a .qlabel project. More > Save As makes a copy.
+
+3. ADD BARCODE OR QR CONTENT
+Code 128 accepts printable ASCII; Code 39 accepts supported uppercase
+characters. UPC-A, EAN-13 and EAN-8 require the complete existing number,
+including a valid check digit. Quick Label does not allocate retail IDs.
+Select a QR element and use Configure QR content for a URL, contact or
+Wi-Fi configuration. Wi-Fi QR content may contain a plaintext password:
+store, print and share it only as appropriate.
+
+4. MAKE LABELS FROM A CSV
+Use a UTF-8 CSV file with unique column headings, for example:
+
+Part,Description,Location
+SAMPLE-001,Sample item,A-01
+SAMPLE-002,Sample item two,A-02
+
+Select Import CSV, choose the records, then confirm. Select a text,
+barcode or QR element. Insert a field token such as {{Part}}, or use
+{{#}} for sequential numbering. Choose copies per record and sequence
+start. Preview the batch before printing. Blank rows are skipped;
+invalid records or codes stop output. Reimport the CSV when reopening
+a saved project; imported CSV data is not saved in the project.
+
+5. PRINT AND CALIBRATE
+Use Page setup to choose an individual label, US Letter, A4 or custom
+sheet. Check rows, columns, gaps and margins against the actual stock.
+For a partially used sheet, enter the first available slot (1-based).
+Use More > Calibration sheet preview, export or print. Print a test on
+plain paper at actual size and compare it with the stock. Adjust the
+horizontal and vertical calibration offsets as needed.
+Select Preview, then Print. Choose the installed printer and matching
+paper size. Disable fit-to-page or scaling in the printer driver.
+Printer margins may clip content. Test scanning before batch printing.
+Not every printer or stock is compatible. Canceling cannot recall pages
+already accepted by the operating system's print spooler.
+
+6. EXPORT AND REUSE
+Export > PDF creates a print-ready document at the configured page size.
+Export > PNG creates a single label at a selected DPI.
+More > Save as custom template keeps a reusable design. More > Manage
+custom templates allows importing, exporting and managing local designs.
+Use More > Recent projects or Recover unsaved work as appropriate.
+Recovery is not a substitute for saving. Unapplied edits may be lost.
+Back up existing projects before an upgrade.
+
+7. REMOVE OR TROUBLESHOOT
+Use Windows Settings > Apps > Installed apps (Apps & features on Windows
+10) to uninstall Quick Label. User projects are stored separately.
+If integrated window controls do not work correctly, run QuickLabel.exe
+with the --native-frame option from the installed application folder.
+For misaligned output, verify paper dimensions, actual-size printing,
+calibration offsets and the installed printer driver.
+
+8. PRIVACY AND LICENSE
+Quick Label works locally without mandatory accounts, telemetry or
+cloud processing. Original Dietrich AI Labs code is MIT licensed.
+See the installed license and third-party notices.
+Project and issue tracker:
+https://github.com/dietrichailabs-oss/Quick-Label
+
+Engineering packages are not authorized for public release until the
+independent QA and Chairman approval requirements have been satisfied.

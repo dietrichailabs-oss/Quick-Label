@@ -109,6 +109,8 @@ jobs:
           python packaging/verify_upgrade.py $fixture
           if ($LASTEXITCODE -ne 0) { throw 'User data retention after removal failed' }
           Write-Host 'Windows uninstall: user data preserved'
+          python packaging/windows_zip.py $setup packages/QuickLabel-0.1.0-dev3-Windows-x64-UNSIGNED.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP validation failed' }
       - name: Linux frozen and installed executable smoke
         if: runner.os == 'Linux'
         shell: bash

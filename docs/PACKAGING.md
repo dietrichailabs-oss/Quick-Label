@@ -15,3 +15,9 @@ The Chairman approved MIT for original Quick Label code; the license is included
 ## Acceptance hardening checkpoint
 
 The app depends on PySide6 Essentials rather than the full Qt umbrella package; unused WebEngine and Qt PDF components are excluded from the frozen build. Version constraints in requirements-engineering.txt reproduce the versions observed in the prior CI run but are not a complete hash-locked reproducible build. `packaging/inventory.py collect` records dependency metadata and wheel license-file candidates; `packaging/inventory.py frozen` hashes each frozen file and rejects selected unused Qt modules. The packaging recipes include the preliminary metadata and copied notices. This is not a license clearance or a complete native component SBOM. See [DISTRIBUTION-REVIEW.md](DISTRIBUTION-REVIEW.md). Hosted CI now explicitly checks out the source head rather than the synthetic PR merge commit. Linux additionally attempts an installed smoke test in a disconnected network namespace. No package upload is configured.
+
+## Chairman packaging directive
+
+Windows delivers one ZIP containing the exact Windows setup EXE, README.txt (installation, design, CSV, codes, printing, calibration, export, removal and troubleshooting) and LICENSE.txt. Retain the identical loose EXE for signing, hashing and QA custody; do not make a second redundant Windows download unless requested. The README also installs with the application. Linux remains a separate .deb. Build the ZIP only from the final installer bytes, after any signing, and record SHA-256 for both the installer and ZIP. The script validates member names and byte hashes and atomically writes the archive. CI builds and verifies a development-only ZIP after successful Windows install/upgrade/remove checks. No public release or artifact upload is configured.
+
+`python packaging/windows_zip.py packages/<installer>.exe packages/<windows-package>.zip`
