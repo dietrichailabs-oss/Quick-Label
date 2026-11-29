@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap,QPageLayout
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QFormLayout,QDialogButtonBox,
     QDoubleSpinBox,QSpinBox,QComboBox,QLabel,QScrollArea,QHBoxLayout,QPushButton,
-    QMessageBox)
+    QMessageBox,QProgressDialog,QApplication)
 from PySide6.QtPrintSupport import QPrinter,QPrintDialog
 from .layout import Sheet
 from .render import pages_for,raster_page,configure_device,paint_device,single_sheet
@@ -99,5 +99,16 @@ def print_labels(parent,sheet,labels):
         'Print using actual label dimensions? The printer may clip content outside its printable area.',
         QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
         return None
-    paint_device(printer,sheet,pages)
+    progress=QProgressDialog('Sending label pages to printer…','Cancel',0,len(pages),parent)
+    progress.setWindowModality(Qt.WindowModality.ApplicationModal)
+    progress.setMinimumDuration(0); progress.setAutoClose(False); progress.show()
+    def report(index,total):
+        progress.setValue(index); QApplication.processEvents(); return not progress.wasCanceled()
+    try:
+        paint_device(printer,sheet,pages,progress=report)
+        progress.setValue(len(pages))
+    except InterruptedError:
+        QMessageBox.information(parent,'Print canceled','Print canceled. Previously spooled pages may still print.')
+        return None
+    finally: progress.close()
     return printer.printerName()

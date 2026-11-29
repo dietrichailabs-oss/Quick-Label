@@ -18,6 +18,8 @@ class Canvas(QWidget):
         self.zoom=100
         self.grid=True
         self.snap=True
+        self.guides=True
+        self.guide_x=None; self.guide_y=None
         self.grid_mm=2
         self.drag=None
         self.dark=True
@@ -71,6 +73,10 @@ class Canvas(QWidget):
             p.setBrush(QColor('#228de7'))
             p.drawRect(QRectF(e.width-size/2,e.height-size/2,size,size))
             p.restore()
+        if self.guides and self.drag is not None:
+            guide=QPen(QColor('#20b4d8')); guide.setCosmetic(True); guide.setStyle(Qt.PenStyle.DashLine); p.setPen(guide)
+            if self.guide_x is not None: p.drawLine(QPointF(self.guide_x,0),QPointF(self.guide_x,self.doc.height))
+            if self.guide_y is not None: p.drawLine(QPointF(0,self.guide_y),QPointF(self.doc.width,self.guide_y))
         p.restore()
         p.setPen(QColor('#c2ceda' if self.dark else '#415267'))
         step=10 if s>=2 else 25
@@ -112,8 +118,25 @@ class Canvas(QWidget):
         def snap(v): return round(v/self.grid_mm)*self.grid_mm if self.snap else v
         if mode=='move':
             delta=point-start
-            e.x=max(-1000,min(1000,snap(x+delta.x())))
-            e.y=max(-1000,min(1000,snap(y+delta.y())))
+            raw_x=x+delta.x(); raw_y=y+delta.y()
+            nx,ny=snap(raw_x),snap(raw_y)
+            self.guide_x=self.guide_y=None
+            if self.guides:
+                bounds=element_transform(e).mapRect(QRectF(0,0,e.width,e.height))
+                ox=(bounds.left()-e.x,bounds.center().x()-e.x,bounds.right()-e.x)
+                oy=(bounds.top()-e.y,bounds.center().y()-e.y,bounds.bottom()-e.y)
+                xs=[0,self.doc.width/2,self.doc.width]; ys=[0,self.doc.height/2,self.doc.height]
+                for j,other in enumerate(self.doc.elements):
+                    if j==self.index: continue
+                    b=element_transform(other).mapRect(QRectF(0,0,other.width,other.height))
+                    xs.extend((b.left(),b.center().x(),b.right())); ys.extend((b.top(),b.center().y(),b.bottom()))
+                def aligned(raw,default,offsets,targets):
+                    distance,offset,target=min((abs(raw+offset-target),offset,target) for offset in offsets for target in targets)
+                    if distance<=5/self.scale: return (target-offset if self.snap else raw),target
+                    return default,None
+                nx,self.guide_x=aligned(raw_x,nx,ox,xs)
+                ny,self.guide_y=aligned(raw_y,ny,oy,ys)
+            e.x=max(-1000,min(1000,nx)); e.y=max(-1000,min(1000,ny))
         else:
             inv,ok=element_transform(e).inverted()
             if ok:
@@ -124,7 +147,7 @@ class Canvas(QWidget):
 
     def mouseReleaseEvent(self,event):
         if self.drag is not None:
-            self.drag=None; self.edit_finished.emit()
+            self.drag=None; self.guide_x=self.guide_y=None; self.edit_finished.emit(); self.update()
 
     def wheelEvent(self,event):
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:

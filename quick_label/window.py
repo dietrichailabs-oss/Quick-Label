@@ -5,7 +5,7 @@ from pathlib import Path
 from dataclasses import replace
 import sys, csv
 
-from PySide6.QtCore import Qt,QSettings,QTimer
+from PySide6.QtCore import Qt,QSettings,QTimer,QStandardPaths
 from PySide6.QtGui import QAction,QKeySequence,QShortcut,QColor
 from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,
     QFormLayout,QLabel,QPushButton,QToolButton,QFrame,QScrollArea,QComboBox,QDoubleSpinBox,
@@ -20,6 +20,10 @@ from .chrome import TitleBar
 from .csv_ui import CsvDialog
 from .output_ui import SheetDialog,preview,print_labels
 from .render import export_pdf,export_png,single_sheet
+from .storage import LocalLibrary
+from .qr_ui import QRDialog
+from .calibration import calibration_labels
+from datetime import datetime
 
 DARK = """
 QWidget { background: #101923; color: #edf5ff; font-size: 13px; }
@@ -89,7 +93,7 @@ def inventory_sample():
     ])
 
 class Window(QMainWindow):
-    def __init__(self,native_frame=False):
+    def __init__(self,native_frame=False,library_root=None):
         super().__init__()
         self.setWindowTitle('Quick Label')
         self.resize(1250,800); self.setMinimumSize(850,540)
@@ -97,6 +101,14 @@ class Window(QMainWindow):
             self.setWindowFlag(Qt.WindowType.FramelessWindowHint,True)
         self.native_frame=native_frame
         self.settings=QSettings('Dietrich AI Labs','Quick Label')
+        self.library=None
+        self.library_error=None
+        try:
+            root=library_root or QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)
+            if not root: raise OSError('Local application data path unavailable')
+            self.library=LocalLibrary(root)
+        except OSError as exc: self.library_error=str(exc)
+        self.last_recovery=None
         self.dark=self.settings.value('theme','dark')!='light'
         self.units='in' if self.settings.value('units','mm')=='in' else 'mm'
         self.doc=Document(101.6,76.2); self.path=None; self.saved=self.doc.dumps()
@@ -116,11 +128,19 @@ class Window(QMainWindow):
         toolbar.addStretch()
         toolbar.addWidget(button('Print',self.print,True))
         toolbar.addWidget(button('Theme',self.toggle_theme))
+        extras=QToolButton(); extras.setText('More ▾'); extras.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu=QMenu(extras); extras.setMenu(menu); toolbar.addWidget(extras)
+        for name,slot in [('Recent projects',self.recent_projects),('Save as custom template',self.save_template),
+                          ('Manage custom templates',self.template_library),('Recover unsaved work',self.recover),
+                          ('Calibration sheet preview',self.calibration_preview),('Export calibration PDF',self.calibration_pdf),
+                          ('Print calibration sheet',self.calibration_print)]:
+            menu.addAction(name,slot)
         second=QHBoxLayout(); outer.addLayout(second)
         self.undo_btn=button('Undo',self.undo); self.redo_btn=button('Redo',self.redo)
         second.addWidget(self.undo_btn); second.addWidget(self.redo_btn)
         self.grid=QCheckBox('Grid'); self.grid.setChecked(True); second.addWidget(self.grid)
         self.snap=QCheckBox('Snap (2 mm)'); self.snap.setChecked(True); second.addWidget(self.snap)
+        self.guides=QCheckBox('Guides'); self.guides.setChecked(True); second.addWidget(self.guides)
         second.addStretch()
         second.addWidget(QLabel('Zoom'))
         self.zoom=integer(25,400,100); self.zoom.setSingleStep(25); self.zoom.setSuffix('%')
@@ -158,6 +178,7 @@ class Window(QMainWindow):
                 ('height','Height',.001,1000),('rotation','Rotation',-360,360),('font_size','Font size (pt)',1,300)]:
             box=spin(lo,hi,3 if key in ('x','y','width','height') else 1); self.fields[key]=box; ef.addRow(label,box)
         self.text=QPlainTextEdit(); self.text.setMaximumHeight(85); ef.addRow('Content',self.text)
+        self.qr_builder=button('Configure QR content',self.configure_qr); ef.addRow(self.qr_builder)
         self.font=QFontComboBox(); ef.addRow('Font',self.font)
         self.bold=QCheckBox('Bold'); self.italic=QCheckBox('Italic')
         fmt=QWidget(); fl=QHBoxLayout(fmt); fl.setContentsMargins(0,0,0,0); fl.addWidget(self.bold); fl.addWidget(self.italic)
@@ -185,12 +206,14 @@ class Window(QMainWindow):
         self.canvas.edit_started.connect(self.drag_start); self.canvas.edit_finished.connect(self.drag_end)
         self.canvas.zoom_requested.connect(lambda step:self.zoom.setValue(self.zoom.value()+step))
         self.layers.currentRowChanged.connect(self.select)
-        self.grid.toggled.connect(self.grid_changed); self.snap.toggled.connect(self.snap_changed)
+        self.grid.toggled.connect(self.grid_changed); self.snap.toggled.connect(self.snap_changed); self.guides.toggled.connect(self.guides_changed)
         self.zoom.valueChanged.connect(self.zoom_changed); self.unit.currentTextChanged.connect(self.unit_changed)
         for key,slot in [('Ctrl+N',self.new),('Ctrl+O',self.open),('Ctrl+S',self.save),('Ctrl+Shift+S',self.save_as),
                          ('Ctrl+P',self.print),('Ctrl+Z',self.undo),('Ctrl+Y',self.redo)]:
             sc=QShortcut(QKeySequence(key),self); sc.activated.connect(slot)
         self.apply_theme(); self.refresh(-1)
+        self.recovery_timer=QTimer(self); self.recovery_timer.setInterval(15000)
+        self.recovery_timer.timeout.connect(self.autosave); self.recovery_timer.start()
 
     def error(self,exc):
         QMessageBox.warning(self,'Quick Label',str(exc))
@@ -253,6 +276,7 @@ class Window(QMainWindow):
         self.font.setCurrentFont(QFont(e.font))
         self.bold.setChecked(e.bold); self.italic.setChecked(e.italic); self.align.setCurrentText(e.align)
         self.barcode.setCurrentText(e.barcode); self.barcode.setEnabled(e.kind=='barcode')
+        self.qr_builder.setEnabled(e.kind=='qr')
         self.foreground.setText(e.foreground); self.background.setText(e.background); self.filled.setChecked(e.filled)
     def drag_start(self): self.drag_before=self.snapshot()
     def drag_end(self):
@@ -261,6 +285,7 @@ class Window(QMainWindow):
         self.refresh()
     def grid_changed(self,on): self.canvas.grid=on; self.canvas.update()
     def snap_changed(self,on): self.canvas.snap=on
+    def guides_changed(self,on): self.canvas.guides=on; self.canvas.update()
     def zoom_changed(self,value): self.canvas.zoom=value; self.canvas.refresh(); self.update_status()
     def fit(self):
         area=self.scroll.viewport().size()
@@ -337,7 +362,9 @@ class Window(QMainWindow):
         if result==QMessageBox.StandardButton.Save: return self.save()
         return True
     def replace_doc(self,doc,path=None,modified=False):
+        self.clear_recovery()
         self.doc=doc; self.path=Path(path) if path else None
+        if self.path: self.remember(self.path)
         self.saved='' if modified else doc.dumps(); self.undo_items.clear(); self.redo_items.clear()
         self.sheet=None; self.clear_csv(); self.refresh(-1); self.fit()
     def new(self):
@@ -357,7 +384,7 @@ class Window(QMainWindow):
     def save(self):
         if self.path is None: return self.save_as()
         try:
-            self.doc.save(self.path); self.saved=self.doc.dumps(); self.update_status(); return True
+            self.doc.save(self.path); self.saved=self.doc.dumps(); self.clear_recovery(); self.remember(self.path); self.update_status(); return True
         except (OSError,ValueError,TypeError) as exc: self.error(exc); return False
     def path_for(self,title,ext,filter_text):
         path,_=QFileDialog.getSaveFileName(self,title,'',filter_text)
@@ -437,8 +464,108 @@ class Window(QMainWindow):
             printer=print_labels(self,self.current_sheet(),self.output_labels())
             if printer: self.printer=printer; self.update_status()
         except (OSError,ValueError,RuntimeError,MemoryError) as exc: self.error(exc)
+    def configure_qr(self):
+        if not 0<=self.canvas.index<len(self.doc.elements) or self.doc.elements[self.canvas.index].kind!='qr': return
+        dlg=QRDialog(self,self.text.toPlainText())
+        if dlg.exec()==QDialog.DialogCode.Accepted:
+            self.text.setPlainText(dlg.payload); self.apply_element()
+    def library_required(self):
+        if self.library is None:
+            self.error('Local library unavailable: '+str(self.library_error)); return False
+        return True
+    def remember(self,path):
+        paths=self.settings.value('recent',[],type=list)
+        value=str(path.absolute())
+        self.settings.setValue('recent',[value]+[p for p in paths if isinstance(p,str) and p!=value][:9])
+    def recent_projects(self):
+        paths=[p for p in self.settings.value('recent',[],type=list) if isinstance(p,str) and Path(p).is_file()]
+        if not paths: self.error('No recent projects available'); return
+        p,ok=QInputDialog.getItem(self,'Recent projects','Choose a project',paths,0,False)
+        if ok and self.maybe_save():
+            try: self.replace_doc(Document.open(p),p)
+            except (OSError,ValueError,TypeError) as exc: self.error(exc)
+    def save_template(self):
+        if not self.library_required(): return
+        name,ok=QInputDialog.getText(self,'Save template','Template name')
+        if not ok: return
+        try:
+            try: self.library.save_template(name,self.doc)
+            except FileExistsError:
+                if QMessageBox.question(self,'Replace template','Replace the existing template?')!=QMessageBox.StandardButton.Yes: return
+                self.library.save_template(name,self.doc,replace=True)
+            self.statusBar().showMessage('Custom template saved locally',5000)
+        except (ValueError,OSError,TypeError) as exc: self.error(exc)
+    def template_library(self):
+        if not self.library_required(): return
+        action,ok=QInputDialog.getItem(self,'Template library','Action',['Use template','Import template project','Export template project','Delete template'],0,False)
+        if not ok: return
+        try:
+            if action=='Import template project':
+                p,_=QFileDialog.getOpenFileName(self,'Import template','','Quick Label (*.qlabel)')
+                if not p: return
+                doc=Document.open(p)
+                name,ok=QInputDialog.getText(self,'Import template','New template name')
+                if ok: self.library.save_template(name,doc)
+                return
+            names=self.library.template_names()
+            if not names: self.error('No custom templates available'); return
+            name,ok=QInputDialog.getItem(self,'Template library','Choose template',names,0,False)
+            if not ok: return
+            if action=='Use template':
+                if self.maybe_save(): self.replace_doc(self.library.load_template(name),modified=True)
+            elif action=='Export template project':
+                p=self.path_for('Export template','.qlabel','Quick Label (*.qlabel)')
+                if p is not None: self.library.load_template(name).save(p)
+            elif QMessageBox.question(self,'Delete template','Delete this local template?')==QMessageBox.StandardButton.Yes:
+                self.library.delete_template(name)
+        except (ValueError,OSError,TypeError) as exc: self.error(exc)
+    def clear_recovery(self):
+        self.last_recovery=None
+        if self.library:
+            try: self.library.clear_session()
+            except OSError: self.statusBar().showMessage('Could not clear local recovery copy',5000)
+    def autosave(self):
+        if self.library is None or not self.dirty(): return
+        try:
+            snapshot=self.doc.dumps()
+            if snapshot!=self.last_recovery:
+                self.library.autosave(self.doc); self.last_recovery=snapshot
+        except (ValueError,OSError,TypeError) as exc:
+            self.statusBar().showMessage('Local recovery failed: '+str(exc),5000)
+    def recover(self):
+        if not self.library_required(): return
+        entries=self.library.recoveries()
+        if not entries: self.error('No other local recovery snapshots'); return
+        names=[f'{datetime.fromtimestamp(ts):%Y-%m-%d %H:%M:%S} — {name}' for name,ts in entries]
+        label,ok=QInputDialog.getItem(self,'Recovery','Choose a snapshot (may belong to another running instance)',names,0,False)
+        if not ok: return
+        name=entries[names.index(label)][0]
+        action,ok=QInputDialog.getItem(self,'Recovery','Action',['Open as unsaved copy','Delete recovery snapshot'],0,False)
+        if not ok: return
+        try:
+            if action=='Open as unsaved copy':
+                if self.maybe_save(): self.replace_doc(self.library.load_recovery(name),modified=True)
+            elif QMessageBox.question(self,'Delete recovery','Permanently delete this local snapshot?')==QMessageBox.StandardButton.Yes:
+                self.library.delete_recovery(name)
+        except (ValueError,OSError,TypeError) as exc: self.error(exc)
+    def calibration_preview(self):
+        try:
+            sheet=self.current_sheet(); preview(self,sheet,calibration_labels(self.doc,sheet))
+        except (ValueError,OSError,RuntimeError,MemoryError) as exc: self.error(exc)
+    def calibration_pdf(self):
+        try:
+            sheet=self.current_sheet(); labels=calibration_labels(self.doc,sheet)
+            path=self.path_for('Export calibration sheet','.pdf','PDF (*.pdf)')
+            if path is not None: export_pdf(path,sheet,labels)
+        except (ValueError,OSError,RuntimeError,MemoryError) as exc: self.error(exc)
+    def calibration_print(self):
+        try:
+            sheet=self.current_sheet(); printer=print_labels(self,sheet,calibration_labels(self.doc,sheet))
+            if printer: self.printer=printer; self.update_status()
+        except (ValueError,OSError,RuntimeError,MemoryError) as exc: self.error(exc)
     def closeEvent(self,event):
-        if self.maybe_save(): event.accept()
+        if self.maybe_save():
+            self.clear_recovery(); event.accept()
         else: event.ignore()
 
 def main():

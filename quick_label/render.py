@@ -203,11 +203,14 @@ def configure_device(device,sheet):
     if abs(actual.width()-sheet.width)>.25 or abs(actual.height()-sheet.height)>.25:
         raise ValueError('Device paper size differs from requested size; no automatic scaling')
 
-def paint_device(device,sheet,pages):
+def paint_device(device,sheet,pages,progress=None):
     p=QPainter()
     if not p.begin(device): raise OSError('Unable to start output device')
     try:
         for idx,page in enumerate(pages):
+            if progress is not None and not progress(idx,len(pages)):
+                if hasattr(device,'abort'): device.abort()
+                raise InterruptedError('Print canceled; previously spooled pages may still print')
             if idx and not device.newPage(): raise OSError('Unable to create next page')
             p.save()
             try:

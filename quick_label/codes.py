@@ -45,3 +45,23 @@ def wifi_payload(ssid,password,security='WPA',hidden=False):
     if not ssid or security not in ('WPA','WEP','nopass'): raise ValueError('Invalid Wi-Fi configuration')
     def esc(s): return ''.join('\\'+c if c in '\\;,":' else c for c in s)
     return f'WIFI:T:{security};S:{esc(ssid)};P:{esc(password if security!="nopass" else "")};H:{str(bool(hidden)).lower()};;'
+
+
+def contact_payload(first,last,phone='',email='',organization=''):
+    """Create an escaped vCard 3.0 QR payload, without contacting a service."""
+    values=(first,last,phone,email,organization)
+    if any(not isinstance(v,str) or len(v)>512 for v in values):
+        raise ValueError('Contact fields must be text up to 512 characters')
+    if not (first.strip() or last.strip()): raise ValueError('Enter a contact name')
+    def esc(value):
+        value=value.replace('\\','\\\\').replace('\r\n','\n').replace('\r','\n')
+        return value.replace('\n','\\n').replace(';','\\;').replace(',','\\,')
+    lines=['BEGIN:VCARD','VERSION:3.0',f'N:{esc(last)};{esc(first)};;;',
+           f'FN:{esc(" ".join(x for x in (first,last) if x))}']
+    if phone: lines.append('TEL:'+esc(phone))
+    if email: lines.append('EMAIL:'+esc(email))
+    if organization: lines.append('ORG:'+esc(organization))
+    lines.append('END:VCARD')
+    payload='\r\n'.join(lines)+'\r\n'
+    qr_matrix(payload)
+    return payload
