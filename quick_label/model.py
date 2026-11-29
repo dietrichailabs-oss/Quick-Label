@@ -5,6 +5,7 @@ from pathlib import Path
 from io import BytesIO
 import base64, json, math, os, re, tempfile
 from PIL import Image
+from .layout import Sheet
 
 MAX_PROJECT = 32 * 1024 * 1024
 MAX_IMAGE = 8 * 1024 * 1024
@@ -82,24 +83,36 @@ class Document:
     height: float = 50.8
     background: str = '#ffffff'
     elements: list[Element] = field(default_factory=list)
+    sheet: Sheet | None = None
     def validate(self):
         self.width=number(self.width,1,1000); self.height=number(self.height,1,1000); color(self.background)
         if len(self.elements)>1000: raise ValueError('Too many elements')
         for e in self.elements: e.validate()
+        if self.sheet is not None:
+            if not isinstance(self.sheet,Sheet): raise ValueError('Invalid sheet')
+            list(self.sheet.positions(self.width,self.height,1))
         return self
     def dumps(self):
         self.validate()
-        result=json.dumps({'schema':1,**asdict(self)}, ensure_ascii=False, allow_nan=False, indent=2)
+        result=json.dumps({'schema':2,**asdict(self)}, ensure_ascii=False, allow_nan=False, indent=2)
         if len(result.encode('utf-8'))>MAX_PROJECT: raise ValueError('Project too large')
         return result
     @classmethod
     def loads(cls, text):
         if len(text.encode('utf-8'))>MAX_PROJECT: raise ValueError('Project too large')
         d=json.loads(text, parse_constant=lambda x: (_ for _ in ()).throw(ValueError('Invalid number')))
-        if not isinstance(d,dict) or set(d)!={'schema','width','height','background','elements'} or type(d['schema']) is not int or d['schema']!=1:
+        if not isinstance(d,dict) or type(d.get('schema')) is not int or d['schema'] not in (1,2):
             raise ValueError('Unsupported project schema')
+        keys={'schema','width','height','background','elements'}
+        if d['schema']==2: keys.add('sheet')
+        if set(d)!=keys: raise ValueError('Malformed project schema')
         if not isinstance(d['elements'],list) or len(d['elements'])>1000: raise ValueError('Invalid elements')
-        try: return cls(d['width'],d['height'],d['background'],[Element(**e) for e in d['elements']]).validate()
+        try:
+            data=d.get('sheet')
+            if data is not None and (not isinstance(data,dict) or set(data)!=set(Sheet.__dataclass_fields__)):
+                raise ValueError('Malformed sheet settings')
+            sheet=Sheet(**data) if data is not None else None
+            return cls(d['width'],d['height'],d['background'],[Element(**e) for e in d['elements']],sheet).validate()
         except (TypeError, KeyError) as exc: raise ValueError('Malformed project') from exc
     @classmethod
     def open(cls, path):

@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBo
 
 from . import __version__
 from .model import Document,Element,TEMPLATES,import_image
+from .presets import STOCK_PRESETS,design_template
 from .batch import read_csv,generate
 from .canvas import Canvas
 from .chrome import TitleBar
@@ -114,7 +115,7 @@ class Window(QMainWindow):
         self.doc=Document(101.6,76.2); self.path=None; self.saved=self.doc.dumps()
         self.undo_items=[]; self.redo_items=[]; self.drag_before=None
         self.headers=[]; self.records=[]; self.indices=[]
-        self.sheet=None; self.printer='Not selected'
+        self.printer='Not selected'
         self.loading=False
         root=QWidget(); self.setCentralWidget(root)
         outer=QVBoxLayout(root); outer.setContentsMargins(10,8,10,8); outer.setSpacing(9)
@@ -153,7 +154,7 @@ class Window(QMainWindow):
                           ('Rectangle','rectangle'),('Circle','circle'),('Line','line')]:
             ll.addWidget(button(text,lambda checked=False,k=kind:self.add(k)))
         ll.addWidget(heading('TEMPLATES'))
-        self.templates=QComboBox(); self.templates.addItems(['Inventory example (4 × 3 in)',*TEMPLATES])
+        self.templates=QComboBox(); self.templates.addItems(['Inventory example (4 × 3 in)',*TEMPLATES,*STOCK_PRESETS])
         ll.addWidget(self.templates); ll.addWidget(button('Use template',self.template))
         ll.addWidget(heading('LAYERS'))
         self.layers=QListWidget(); ll.addWidget(self.layers,1)
@@ -167,7 +168,7 @@ class Window(QMainWindow):
         right=QFrame(); right.setObjectName('panel'); rp=QVBoxLayout(right)
         rp.addWidget(heading('LABEL PROPERTIES'))
         form=QFormLayout(); rp.addLayout(form)
-        self.dw=spin(.01,1000,3); self.dh=spin(.01,1000,3)
+        self.dw=spin(.01,1000,6); self.dh=spin(.01,1000,6)
         form.addRow('Width',self.dw); form.addRow('Height',self.dh)
         w,self.doc_color=color_row(self); form.addRow('Background',w)
         rp.addWidget(button('Apply label settings',self.apply_document))
@@ -298,10 +299,15 @@ class Window(QMainWindow):
     def apply_document(self):
         before=self.snapshot()
         try:
-            candidate=Document(self.mm(self.dw.value()),self.mm(self.dh.value()),self.doc_color.text(),self.doc.elements)
+            width,height=self.mm(self.dw.value()),self.mm(self.dh.value())
+            # Display rounding must not discard exact stock geometry.
+            if abs(width-self.doc.width)<0.00002: width=self.doc.width
+            if abs(height-self.doc.height)<0.00002: height=self.doc.height
+            sheet=self.doc.sheet if (width,height)==(self.doc.width,self.doc.height) else None
+            candidate=Document(width,height,self.doc_color.text(),self.doc.elements,sheet)
             candidate.validate()
         except ValueError as exc: self.error(exc); return
-        self.doc=candidate; self.sheet=None; self.record(before); self.refresh()
+        self.doc=candidate; self.record(before); self.refresh()
     def apply_element(self):
         i=self.canvas.index
         if not 0<=i<len(self.doc.elements): return
@@ -335,7 +341,7 @@ class Window(QMainWindow):
         elif kind=='circle': e.width=e.height=min(w,h)
         try: e.validate()
         except ValueError as exc: self.error(exc); return
-        candidate=Document(self.doc.width,self.doc.height,self.doc.background,[*self.doc.elements,e])
+        candidate=Document(self.doc.width,self.doc.height,self.doc.background,[*self.doc.elements,e],self.doc.sheet)
         try: candidate.dumps()
         except (ValueError,TypeError) as exc: self.error(exc); return
         self.doc=candidate; self.record(before); self.refresh(len(self.doc.elements)-1)
@@ -350,10 +356,10 @@ class Window(QMainWindow):
             before=self.snapshot(); del self.doc.elements[i]; self.record(before); self.refresh(-1)
     def undo(self):
         if not self.undo_items: return
-        self.redo_items.append(self.snapshot()); self.doc=self.undo_items.pop(); self.sheet=None; self.refresh(-1)
+        self.redo_items.append(self.snapshot()); self.doc=self.undo_items.pop(); self.refresh(-1)
     def redo(self):
         if not self.redo_items: return
-        self.undo_items.append(self.snapshot()); self.doc=self.redo_items.pop(); self.sheet=None; self.refresh(-1)
+        self.undo_items.append(self.snapshot()); self.doc=self.redo_items.pop(); self.refresh(-1)
     def maybe_save(self):
         if not self.dirty(): return True
         result=QMessageBox.question(self,'Unsaved label','Save your changes before continuing?',
@@ -366,14 +372,14 @@ class Window(QMainWindow):
         self.doc=doc; self.path=Path(path) if path else None
         if self.path: self.remember(self.path)
         self.saved='' if modified else doc.dumps(); self.undo_items.clear(); self.redo_items.clear()
-        self.sheet=None; self.clear_csv(); self.refresh(-1); self.fit()
+        self.clear_csv(); self.refresh(-1); self.fit()
     def new(self):
         if self.maybe_save(): self.replace_doc(Document(101.6,76.2))
     def template(self):
         if not self.maybe_save(): return
         name=self.templates.currentText()
         if name=='Inventory example (4 × 3 in)': d=inventory_sample()
-        else: d=Document(*TEMPLATES[name])
+        else: d=design_template(name)
         self.replace_doc(d,modified=True)
     def open(self):
         if not self.maybe_save(): return
@@ -434,11 +440,11 @@ class Window(QMainWindow):
                 return list(generate(self.doc,[{} for _ in range(self.copies.value())],start=self.sequence.value()))
             raise ValueError('Import and map CSV fields before output')
         return [self.doc]*self.copies.value()
-    def current_sheet(self): return self.sheet or single_sheet(self.doc)
+    def current_sheet(self): return self.doc.sheet or single_sheet(self.doc)
     def page_setup(self):
         dlg=SheetDialog(self.doc,self)
         if dlg.exec()==QDialog.DialogCode.Accepted:
-            self.sheet=dlg.sheet(); self.statusBar().showMessage('Page layout updated',4000)
+            before=self.snapshot(); self.doc.sheet=dlg.sheet(); self.record(before); self.refresh(); self.statusBar().showMessage('Page layout updated',4000)
     def preview(self):
         try: preview(self,self.current_sheet(),self.output_labels())
         except (OSError,ValueError,RuntimeError,MemoryError) as exc: self.error(exc)

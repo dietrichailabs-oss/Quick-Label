@@ -1,4 +1,5 @@
 """Sheet setup, batch preview and operating-system print dialog."""
+from dataclasses import asdict
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap,QPageLayout
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QFormLayout,QDialogButtonBox,
@@ -24,7 +25,7 @@ class SheetDialog(QDialog):
             ('left','Left margin (mm)'),('top','Top margin (mm)'),('right','Right margin (mm)'),
             ('bottom','Bottom margin (mm)'),('gap_x','Horizontal gap (mm)'),('gap_y','Vertical gap (mm)'),
             ('offset_x','Horizontal calibration (mm)'),('offset_y','Vertical calibration (mm)')]:
-            box=QDoubleSpinBox(); box.setDecimals(3)
+            box=QDoubleSpinBox(); box.setDecimals(6)
             box.setRange(-100 if k.startswith('offset') else (1 if k in ('width','height') else 0),1000)
             self.fields[k]=box; form.addRow(label,box)
         for k,label,lo,hi in [('cols','Columns',1,100),('rows','Rows',1,100),('start','First slot (1-based)',1,10000)]:
@@ -37,6 +38,10 @@ class SheetDialog(QDialog):
         self.preset.currentIndexChanged.connect(self.reset)
         self.orientation.currentIndexChanged.connect(self.reset)
         self.reset()
+        if self.doc.sheet is not None:
+            self.preset.setCurrentIndex(3)
+            values=asdict(self.doc.sheet); values['start']+=1
+            for key,value in values.items(): self.fields[key].setValue(value)
 
     def reset(self,*_):
         idx=self.preset.currentIndex()
@@ -63,7 +68,7 @@ class SheetDialog(QDialog):
 
 def preview(parent,sheet,labels):
     pages=pages_for(labels,sheet)
-    dlg=QDialog(parent); dlg.setWindowTitle('Actual-size output preview')
+    dlg=QDialog(parent); dlg.setWindowTitle('Print layout preview (screen scaled)')
     dlg.resize(820,760); layout=QVBoxLayout(dlg)
     head=QHBoxLayout(); layout.addLayout(head)
     head.addWidget(QLabel(f'{sheet.width:g} × {sheet.height:g} mm · {len(labels)} labels'))

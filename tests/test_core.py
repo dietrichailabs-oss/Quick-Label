@@ -16,7 +16,7 @@ class CoreTests(unittest.TestCase):
             d.save(p)
             self.assertEqual(Document.open(p).dumps(), d.dumps())
     def test_unsupported_schema(self):
-        data = json.loads(Document().dumps()); data['schema']=2
+        data = json.loads(Document().dumps()); data['schema']=99
         with self.assertRaises(ValueError): Document.loads(json.dumps(data))
     def test_invalid_geometry(self):
         for size in (0, -1, float('nan'), float('inf'), True):
