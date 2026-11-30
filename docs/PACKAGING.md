@@ -1,6 +1,6 @@
 # Engineering packages — not for distribution
 
-These build recipes produce unsigned Windows x64 Inno Setup installers and Ubuntu 24.04-based amd64 Debian packages. Both are development-only. No GitHub release, tag or artifact upload is performed. CI logs record package SHA-256 when built; binaries remain on the disposable runner. Package custody and authorized QA transfer will be arranged separately when full acceptance is met.
+These build recipes produce unsigned Windows x64 Inno Setup installers and Ubuntu 24.04-based amd64 Debian packages. Both are development-only. No GitHub release or tag is created. CI logs package SHA-256; by default binaries remain on the disposable runner. A gated three-day Actions artifact is available for authorized QA custody; see [QA-CUSTODY.md](QA-CUSTODY.md).
 
 ## Build
 
@@ -14,11 +14,11 @@ The Chairman approved MIT for original Quick Label code; the license is included
 
 ## Acceptance hardening checkpoint
 
-The app depends on PySide6 Essentials rather than the full Qt umbrella package; unused WebEngine and Qt PDF components are excluded from the frozen build. Version constraints in requirements-engineering.txt reproduce the versions observed in the prior CI run but are not a complete hash-locked reproducible build. `packaging/inventory.py collect` records dependency metadata and wheel license-file candidates; `packaging/inventory.py frozen` hashes each frozen file and rejects selected unused Qt modules. The packaging recipes include the preliminary metadata and copied notices. This is not a license clearance or a complete native component SBOM. See [DISTRIBUTION-REVIEW.md](DISTRIBUTION-REVIEW.md). Hosted CI now explicitly checks out the source head rather than the synthetic PR merge commit. Linux additionally attempts an installed smoke test in a disconnected network namespace. No package upload is configured.
+The app depends on PySide6 Essentials rather than the full Qt umbrella package; unused WebEngine and Qt PDF components are excluded from the frozen build. Version constraints in requirements-engineering.txt reproduce the versions observed in the prior CI run but are not a complete hash-locked reproducible build. `packaging/inventory.py collect` records dependency metadata and wheel license-file candidates; `packaging/inventory.py frozen` hashes each frozen file and rejects selected unused Qt modules. The packaging recipes include the preliminary metadata and copied notices. This is not a license clearance or a complete native component SBOM. See [DISTRIBUTION-REVIEW.md](DISTRIBUTION-REVIEW.md). Hosted CI now explicitly checks out the source head rather than the synthetic PR merge commit. Linux additionally attempts an installed smoke test in a disconnected network namespace. No package upload occurs without the custody gate.
 
 ## Chairman packaging directive
 
-Windows delivers one ZIP containing the exact Windows setup EXE, README.txt (installation, design, CSV, codes, printing, calibration, export, removal and troubleshooting) and LICENSE.txt. Retain the identical loose EXE for signing, hashing and QA custody; do not make a second redundant Windows download unless requested. The same shared `packaging/README.txt` is included byte-for-byte in the Windows ZIP, Windows installation and Linux .deb at `/usr/share/doc/quick-label/README.txt`. It covers both installation methods and identical usage instructions. Linux remains a separate .deb. Build the ZIP only from the final installer bytes, after any signing, and record SHA-256 for both the installer and ZIP. The script validates member names and byte hashes and atomically writes the archive. CI builds and verifies a development-only ZIP after successful Windows install/upgrade/remove checks. No public release or artifact upload is configured.
+Windows delivers one ZIP containing the exact Windows setup EXE, README.txt (installation, design, CSV, codes, printing, calibration, export, removal and troubleshooting) and LICENSE.txt. Retain the identical loose EXE for signing, hashing and QA custody; do not make a second redundant Windows download unless requested. The same shared `packaging/README.txt` is included byte-for-byte in the Windows ZIP, Windows installation and Linux .deb at `/usr/share/doc/quick-label/README.txt`. It covers both installation methods and identical usage instructions. Linux remains a separate .deb. Build the ZIP only from the final installer bytes, after any signing, and record SHA-256 for both the installer and ZIP. The script validates member names and byte hashes and atomically writes the archive. CI builds and verifies a development-only ZIP after successful Windows install/upgrade/remove checks. No public release is configured. Authorized temporary custody follows the separate gate.
 
 `python packaging/windows_zip.py packages/<installer>.exe packages/<windows-package>.zip`
 
@@ -32,4 +32,4 @@ Run 46322385718 exposed the frozen Windows startup assertion: measured minimum w
 
 ## Local custody
 
-Use the verified staging procedure in [QA-CUSTODY.md](QA-CUSTODY.md). CI stages into a disposable local folder without upload; persistent authorized nonpublic storage remains required before QA handoff.
+Use the verified staging procedure in [QA-CUSTODY.md](QA-CUSTODY.md). CI stages into a disposable local folder; the gated artifact step may retain that exact folder for 72 hours. QA must download and preserve the exact bytes before expiry.

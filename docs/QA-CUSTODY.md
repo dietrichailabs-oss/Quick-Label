@@ -2,7 +2,7 @@
 
 **Status: HOLD. This is a procedure, not QA_READY.**
 
-Keep public GitHub limited to source, synthetic fixtures and sanitized evidence. Do not upload unreleased EXE, ZIP or .deb files to public Actions artifacts or releases.
+Keep public GitHub limited to source, synthetic fixtures and sanitized evidence by default. The Chairman requested expiring test installers. CI supports a three-day custody artifact on private repositories, or a one-commit public-repository exception only with explicit approval of public visibility. No GitHub Releases assets or tags. Public artifacts are downloadable by signed-in readers during retention; expiry does not revoke downloaded copies.
 
 1. Build and test the exact checked-out commit on each authorized platform. The native installers and Windows ZIP must pass all engineering package checks. If an installer is signed afterward, recreate the ZIP from those exact signed bytes and repeat applicable package tests; do not reuse the unsigned hash.
 2. On each build machine, select a restricted local directory outside the repository. Keep the entire staged folder with access restricted to Engineering/QA. Do not stage into an auto-synced or publicly shared directory.
@@ -23,4 +23,6 @@ Replace example paths with actual authorized locations. Create the parent direct
 4. Compare source SHA between Windows/Linux manifests. Preserve the test logs with the candidate and provide QA the exact bytes via an authorized nonpublic channel. Recalculate every hash on receipt. Do not label an ephemeral historical CI checksum as a retained artifact.
 5. Complete native OS/physical printer checks, licensing/source obligations and engineering acceptance. Only then post the routing-header handoff in issue #1. No public release until independent QA and Chairman approval.
 
-Hosted CI also exercises staging in a temporary runner directory without upload. That proves the manifest/staging procedure, not retention after runner disposal.
+## Temporary hosted custody
+
+After the complete package job passes, an authorized Actions artifact retains the exact staged directory for three days: the Windows EXE/ZIP or Linux DEB, shared README/license, manifest, inventory and pinned upstream source archives. Artifact names identify the source SHA, OS and run attempt. No executable expiration, remote kill switch, credentials or telemetry are added. On a public repository the upload is disabled unless repository Actions variable `QL_TEMP_QA_APPROVED_SHA` equals the exact approved PR source commit SHA. This is not automatic release approval; confirm public visibility and applicable redistribution obligations before enabling the exception. Private repository runs do not need this variable. Download the entire staging artifact before expiry; retain the exact checked hashes and test logs locally. Do not publish from an expired or reconstructed artifact. Without authorization the runner staging remains disposable.

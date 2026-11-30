@@ -13,8 +13,8 @@ Status: HOLD. No QA_READY.
 | Commercial sheet physical fit | NOT RUN; EU30011 dimensional discrepancy documented |
 | External API/platform compliance | NOT APPLICABLE — Chairman confirmed |
 | Original project license | MIT — Chairman approved |
-| Third-party packaging notices and source obligations | Qt-base/PySide/QtWayland source checks PASS; QtSvg pin and source custody successor pending; complete bundle obligations OPEN |
-| Retained exact QA artifacts | HOLD; local custody procedure in QA-CUSTODY.md |
+| Third-party packaging notices and source obligations | All four pinned Qt source checks PASS (run 46330470419); complete bundle obligations OPEN |
+| Retained exact QA artifacts | HOLD; 72-hour authorized QA artifact procedure in QA-CUSTODY.md |
 
 Successor checks add mouse-driven editor interaction, Qt QPrinter PDF-device output/cancel, malformed document rejection, narrower dependency footprint, preliminary license/file inventory and Linux isolated-network startup. No successor result is claimed until its own CI passes.
 

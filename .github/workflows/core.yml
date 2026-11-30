@@ -174,4 +174,15 @@ jobs:
         shell: bash
         run: |
           python -c "import json; a=json.load(open('build/runtime-metadata.json')); print(*[(x['name'],x['version'],x['license_expression'] or x['license_classifiers'],len(x['license_file_candidates'])) for x in a],sep='\\n')"
-      # No public artifacts, signing credentials, release tags or release upload.
+      # Artifacts are temporary engineering custody only. Public-repo upload
+      # requires explicit one-commit authorization, never a standing bypass.
+      - name: Retain temporary QA candidate (72 hours)
+        if: success() && (github.event.repository.private == true || vars.QL_TEMP_QA_APPROVED_SHA == github.event.pull_request.head.sha)
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickLabel-QA-UNRELEASED-${{ runner.os }}-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ql-custody-${{ runner.os == 'Windows' && 'windows' || 'linux' }}/*
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      # No release tags, release upload or signing credentials.
