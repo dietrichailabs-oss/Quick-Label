@@ -19,6 +19,9 @@ SOURCES=(
     {'name':'Qt-base','version':'6.12.0','bytes':51220268,
      'url':'https://download.qt.io/archive/qt/6.12/6.12.0/submodules/qtbase-everywhere-src-6.12.0.tar.xz',
      'sha256':'a951bd163c7b80fc6b8c88d7668fb56abf91c152373e13c10666763238131307'},
+    {'name':'Qt-Svg','version':'6.12.0','bytes':2341876,
+     'url':'https://download.qt.io/archive/qt/6.12/6.12.0/submodules/qtsvg-everywhere-src-6.12.0.tar.xz',
+     'sha256':'e4ab39534ec97987b1b9b60ef7f4d3253d5912a69f8c713a01753174a4029331'},
     {'name':'Qt-Wayland','version':'6.12.0','bytes':908828,
      'url':'https://download.qt.io/archive/qt/6.12/6.12.0/submodules/qtwayland-everywhere-src-6.12.0.tar.xz',
      'sha256':'ae14d9bcf1bb3c300a3ab2e6a53f50284e5c6c966a4ac4cc5aedcb1bc74e4d02'},
@@ -99,7 +102,7 @@ def main():
         texts=license_texts(archive,notices/source['name'])
         rows.append({**source,'archive':archive.name,'license_files':texts})
     (notices/'SOURCE-MANIFEST.json').write_text(json.dumps(rows,indent=2)+'\n',encoding='utf-8')
-    print('Verified upstream Qt-base, Qt-Wayland and Qt-for-Python source archives and copied license texts.')
-    print('Other bundled Qt modules, native libraries and full redistribution obligations remain subject to review.')
+    print('Verified upstream Qt-base, Qt-Svg, Qt-Wayland and Qt-for-Python source archives and copied license texts.')
+    print('Bundled native components and full corresponding-source and redistribution obligations still require review.')
 
 if __name__=='__main__': main()

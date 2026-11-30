@@ -98,6 +98,7 @@ def main():
     parser.add_argument('--installer',type=Path,required=True)
     parser.add_argument('--zip',type=Path)
     parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--source-dir',type=Path,required=True,help='Exact upstream source archives verified by qt_sources.py')
     args=parser.parse_args()
     source=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     dirty=subprocess.check_output(['git','status','--porcelain','--untracked-files=no'],cwd=ROOT,text=True)
@@ -112,6 +113,22 @@ def main():
         if args.zip is not None: raise ValueError('Linux uses only the Debian package')
         artifacts=verify_deb(args.installer,readme,license_file)
     metadata=[ROOT/'build'/name for name in ('runtime-inventory.txt','runtime-metadata.json','frozen-file-inventory.json')]
+    from qt_sources import SOURCES
+    source_manifest=ROOT/'build'/'third-party-notices'/'qt-upstream'/'SOURCE-MANIFEST.json'
+    rows=json.loads(checked_regular(source_manifest).read_text(encoding='utf-8'))
+    if not isinstance(rows,list) or len(rows)!=len(SOURCES):
+        raise ValueError('Incomplete upstream source manifest')
+    archives=[]
+    for expected,row in zip(SOURCES,rows):
+        if any(row.get(key)!=value for key,value in expected.items()):
+            raise ValueError('Upstream manifest differs from pinned source')
+        filename=expected['url'].rsplit('/',1)[-1]
+        if row.get('archive')!=filename: raise ValueError('Unexpected archive filename')
+        archive=checked_regular(args.source_dir/filename)
+        if archive.stat().st_size!=expected['bytes'] or digest(archive)!=expected['sha256']:
+            raise ValueError('Upstream archive bytes differ from pin: '+filename)
+        archives.append(archive)
+    metadata.extend([source_manifest,*archives])
     manifest=stage(args.output,args.platform,artifacts,readme,license_file,source,metadata)
     print(json.dumps(manifest,indent=2))
     print('Local engineering custody verified; no upload performed.')
