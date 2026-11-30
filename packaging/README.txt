@@ -70,11 +70,13 @@ For a partially used sheet, enter the first available slot (1-based).
 Use More > Calibration sheet preview, export or print. Print a test on
 plain paper at actual size and compare it with the stock. Adjust the
 horizontal and vertical calibration offsets as needed.
-Print opens Quick Label's rendered page preview, with page navigation
-and Page setup. Choose printer opens the native printer dialog; Windows
-may not display a separate native preview. Review the actual pages in
-Quick Label before continuing. Quick Label validates the design and selected printer's
-paper size before printing. If the driver refuses the label size, use
+Print opens one Quick Label window with the page preview and printer,
+paper, orientation, page-set copies, color, resolution and supported
+two-sided settings. Change paper to reflow labels at their original size;
+use Page setup for exact stock geometry. Review the preview and click
+Print to send pages directly to the selected driver after validation.
+No second native printer dialog is needed. Other driver-specific
+preferences remain in operating system printer settings. If the driver refuses the label size, use
 matching stock in Page setup or configure the driver custom paper size.
 If no printers are available, add or enable one in OS printer settings. Disable fit-to-page or scaling in the printer driver.
 Printer margins may clip content. Test scanning before batch printing.

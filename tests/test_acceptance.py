@@ -161,41 +161,44 @@ class AcceptanceTests(unittest.TestCase):
                 box.stepUp(); self.assertGreater(box.value(),0)
             finally:
                 w.saved=w.doc.dumps(); w.close()
-    def test_printer_picker_precedes_geometry_and_preflight(self):
+    def test_selected_printer_validation_and_cancel(self):
         from quick_label import output_ui
-        from PySide6.QtWidgets import QDialog,QMessageBox
+        from PySide6.QtWidgets import QDialog
+        from PySide6.QtGui import QPageSize
         sheet=single_sheet(Document())
-        printer=Mock(); printer.isValid.return_value=True; printer.printerName.return_value='Synthetic printer'
-        dialog=Mock(); dialog.exec.return_value=QDialog.DialogCode.Accepted
-        events=[]
-        dialog.exec.side_effect=lambda: events.append('dialog') or QDialog.DialogCode.Accepted
-        def labels():
-            events.append('labels')
-            return [Document()]
+        caps={'sizes':[QPageSize(QPageSize.PageSizeId.Letter)],'colors':[QPrinter.ColorMode.Color,QPrinter.ColorMode.GrayScale],
+              'default_color':QPrinter.ColorMode.Color,'resolutions':[300,600],'duplex':[QPrinter.DuplexMode.DuplexNone]}
+        printer=Mock(); printer.colorMode.return_value=QPrinter.ColorMode.Color
+        printer.duplex.return_value=QPrinter.DuplexMode.DuplexNone
         with patch.object(output_ui.QPrinterInfo,'availablePrinterNames',return_value=['Synthetic printer']), \
-             patch.object(output_ui,'QPrinter',return_value=printer), \
-             patch.object(output_ui,'QPrintDialog',return_value=dialog), \
-             patch.object(output_ui,'prepare_selected_printer',side_effect=lambda *args:events.append('size')), \
-             patch.object(output_ui.QMessageBox,'question',return_value=QMessageBox.StandardButton.No), \
-             patch.object(output_ui,'paint_device') as paint:
-            self.assertIsNone(output_ui.print_labels(None,sheet,labels))
-            self.assertEqual(events,['dialog','labels','size'])
-            paint.assert_not_called()
-            dialog.exec.side_effect=None
-            dialog.exec.return_value=QDialog.DialogCode.Rejected
-            events.clear()
-            self.assertIsNone(output_ui.print_labels(None,sheet,labels))
-            self.assertEqual(events,[])
-            paint.assert_not_called()
+             patch.object(output_ui.QPrinterInfo,'defaultPrinterName',return_value='Synthetic printer'), \
+             patch.object(output_ui,'printer_capabilities',return_value=caps), \
+             patch.object(output_ui,'open_printer',return_value=printer) as opened, \
+             patch.object(output_ui,'prepare_selected_printer') as prepare, \
+             patch.object(output_ui,'spool_pages') as spool:
+            dlg=output_ui.PrintPreviewDialog(None,sheet,[Document()],print_mode=True)
+            self.assertEqual(dlg.printer.currentData(),'Synthetic printer')
+            dlg.cancel_btn.click(); self.assertEqual(dlg.result(),QDialog.DialogCode.Rejected)
+            opened.assert_not_called(); prepare.assert_not_called(); spool.assert_not_called()
+            dlg=output_ui.PrintPreviewDialog(None,sheet,[Document()],print_mode=True)
+            dlg.copies.setValue(2); dlg.print_btn.click()
+            self.assertEqual(dlg.result(),QDialog.DialogCode.Accepted)
+            opened.assert_called_once_with('Synthetic printer')
+            prepare.assert_called_once_with(printer,sheet,caps['sizes'])
+            self.assertEqual(len(dlg.selected_pages),2)
+            spool.assert_not_called() # only caller can spool after explicit acceptance
     def test_no_printer_and_unsupported_size_fail_safely(self):
         from quick_label import output_ui
         from PySide6.QtCore import QRectF
         sheet=single_sheet(Document())
         with patch.object(output_ui.QPrinterInfo,'availablePrinterNames',return_value=[]), \
-             patch.object(output_ui,'QPrintDialog') as dialog:
-            with self.assertRaisesRegex(ValueError,'No printers'):
-                output_ui.select_printer(None)
-            dialog.assert_not_called()
+             patch.object(output_ui.QPrinterInfo,'defaultPrinterName',return_value=''), \
+             patch.object(output_ui,'open_printer') as opened:
+            dlg=output_ui.PrintPreviewDialog(None,sheet,[Document()],print_mode=True)
+            self.assertFalse(dlg.print_btn.isEnabled())
+            self.assertFalse(dlg.image.pixmap().isNull())
+            self.assertIn('No printers',dlg.feedback.text())
+            dlg.print_btn.click(); opened.assert_not_called()
         printer=Mock(); printer.pageLayout.return_value.fullRect.return_value=QRectF(0,0,210,297)
         with patch.object(output_ui,'configure_device',side_effect=ValueError('Device refused requested paper size')) as configure:
             with self.assertRaisesRegex(ValueError,'No pages sent'):
@@ -250,26 +253,95 @@ class AcceptanceTests(unittest.TestCase):
         from quick_label import output_ui
         from PySide6.QtWidgets import QDialog
         first=Document(100,50,elements=[Element(kind='rectangle',x=4,y=4,width=15,height=15,filled=True,background='#24ff19')])
-        second=Document(100,50)
-        sheet=single_sheet(first)
-        dlg=output_ui.PrintPreviewDialog(None,sheet,[first,second],print_mode=True)
-        try:
-            dlg.show(); self.app.processEvents()
-            self.assertEqual(dlg.page.maximum(),2)
-            self.assertFalse(dlg.image.pixmap().isNull())
-            self.assertNotEqual(dlg.image.pixmap().toImage(),dlg.image.pixmap().toImage().copy(0,0,1,1))
-            self.assertEqual(dlg.image.pixmap().toImage().pixelColor(round(dlg.image.pixmap().width()*.10),round(dlg.image.pixmap().height()*.20)).name(),'#24ff19')
-            dlg.page.setValue(2); self.app.processEvents()
-            self.assertEqual(dlg.image.pixmap().toImage().pixelColor(round(dlg.image.pixmap().width()*.10),round(dlg.image.pixmap().height()*.20)).name(),'#ffffff')
-            QTest.mouseClick(dlg.cancel_btn,Qt.MouseButton.LeftButton)
-            self.assertEqual(dlg.result(),QDialog.DialogCode.Rejected)
-        finally: dlg.close()
-        with patch.object(output_ui.PrintPreviewDialog,'exec',return_value=QDialog.DialogCode.Rejected),patch.object(output_ui,'print_labels') as send:
-            self.assertIsNone(output_ui.preview_and_print(None,sheet,[first,second]))
-            send.assert_not_called()
-        with patch.object(output_ui.PrintPreviewDialog,'exec',return_value=QDialog.DialogCode.Accepted),patch.object(output_ui,'print_labels',return_value='Test printer') as send:
-            self.assertEqual(output_ui.preview_and_print(None,sheet,[first,second]),'Test printer')
-            send.assert_called_once_with(None,sheet,[first,second])
+        second=Document(100,50); sheet=single_sheet(first)
+        with patch.object(output_ui.QPrinterInfo,'availablePrinterNames',return_value=[]), \
+             patch.object(output_ui.QPrinterInfo,'defaultPrinterName',return_value=''):
+            dlg=output_ui.PrintPreviewDialog(None,sheet,[first,second],print_mode=True)
+            try:
+                dlg.show(); self.app.processEvents()
+                self.assertEqual(dlg.page.maximum(),2)
+                self.assertFalse(dlg.image.pixmap().isNull())
+                pix=dlg.image.pixmap()
+                x,y=round(pix.width()*.10),round(pix.height()*.20)
+                self.assertEqual(pix.toImage().pixelColor(x,y).name(),'#24ff19')
+                dlg.page.setValue(2); self.app.processEvents()
+                self.assertEqual(dlg.image.pixmap().toImage().pixelColor(x,y).name(),'#ffffff')
+                QTest.mouseClick(dlg.cancel_btn,Qt.MouseButton.LeftButton)
+                self.assertEqual(dlg.result(),QDialog.DialogCode.Rejected)
+            finally: dlg.close()
+            with patch.object(output_ui.PrintPreviewDialog,'exec',return_value=QDialog.DialogCode.Rejected),patch.object(output_ui,'spool_pages') as send:
+                self.assertIsNone(output_ui.preview_and_print(None,sheet,[first,second]))
+                send.assert_not_called()
+    def test_unified_print_settings_reflow_and_grayscale(self):
+        from quick_label import output_ui
+        from PySide6.QtGui import QPageSize
+        from PySide6.QtWidgets import QDialog
+        doc=Document(101.6,76.2,elements=[Element(kind='rectangle',x=4,y=4,width=30,height=30,filled=True,background='#24ff19')])
+        caps={'sizes':[QPageSize(QPageSize.PageSizeId.Letter)],'colors':[QPrinter.ColorMode.Color,QPrinter.ColorMode.GrayScale],
+              'default_color':QPrinter.ColorMode.Color,'resolutions':[300,600],'duplex':[QPrinter.DuplexMode.DuplexNone]}
+        with patch.object(output_ui.QPrinterInfo,'availablePrinterNames',return_value=['Test printer']), \
+             patch.object(output_ui.QPrinterInfo,'defaultPrinterName',return_value='Test printer'), \
+             patch.object(output_ui,'printer_capabilities',return_value=caps):
+            dlg=output_ui.PrintPreviewDialog(None,single_sheet(doc),[doc]*5,print_mode=True)
+            dlg.paper.setCurrentText('US Letter')
+            self.assertEqual((dlg.sheet.width,dlg.sheet.height),(215.9,279.4))
+            self.assertEqual((dlg.sheet.cols,dlg.sheet.rows),(2,3))
+            self.assertEqual(len(dlg.pages),1)
+            dlg.orientation.setCurrentText('Landscape')
+            self.assertEqual((dlg.sheet.width,dlg.sheet.height),(279.4,215.9))
+            self.assertTrue(all(d.width==101.6 and d.height==76.2 for page in dlg.pages for d,x,y in page))
+            dlg.copies.setValue(2)
+            self.assertIn(f'{len(dlg.pages)*2} output page(s)',dlg.summary.text())
+            dlg.color.setCurrentText('Grayscale')
+            image=dlg.image.pixmap().toImage()
+            self.assertTrue(image.isGrayscale())
+            dlg.cancel_btn.click(); self.assertEqual(dlg.result(),QDialog.DialogCode.Rejected)
+    def test_driver_named_media_and_copy_budget(self):
+        from quick_label import output_ui
+        from PySide6.QtGui import QPageSize,QPageLayout
+        from PySide6.QtCore import QRectF
+        from quick_label.layout import Sheet
+        sheet=Sheet(width=279.4,height=215.9,cols=1,rows=1)
+        size=QPageSize(QPageSize.PageSizeId.Letter)
+        layouts=list(output_ui.matching_page_layouts(sheet,[size]))
+        self.assertEqual(len(layouts),1)
+        self.assertEqual(layouts[0].pageSize().id(),QPageSize.PageSizeId.Letter)
+        self.assertEqual(layouts[0].orientation(),QPageLayout.Orientation.Landscape)
+        printer=Mock()
+        printer.pageLayout.return_value.fullRect.return_value=QRectF(0,0,210,297)
+        def accept(layout):
+            printer.pageLayout.return_value=layout; return True
+        printer.setPageLayout.side_effect=accept
+        with patch.object(output_ui,'configure_device') as custom:
+            output_ui.prepare_selected_printer(printer,sheet,[size]); custom.assert_not_called()
+        self.assertEqual(output_ui.print_job_pages(['a','b'],2,QPrinter.DuplexMode.DuplexNone),['a','b','a','b'])
+        with self.assertRaises(ValueError): output_ui.print_job_pages(['a'],2,QPrinter.DuplexMode.DuplexLongSide)
+        with self.assertRaises(ValueError): output_ui.print_job_pages(['a']*10000,2,QPrinter.DuplexMode.DuplexNone)
+    def test_unified_print_click_to_real_pdf_device(self):
+        from quick_label import output_ui
+        from PySide6.QtWidgets import QDialog
+        from PySide6.QtGui import QPageSize
+        doc=Document(101.6,50.8,elements=[Element(text='Synthetic print')])
+        sheet=single_sheet(doc)
+        caps={'sizes':[],'colors':[],'default_color':None,'resolutions':[],'duplex':[]}
+        with tempfile.TemporaryDirectory() as td:
+            out=Path(td)/'direct-print.pdf'
+            printer=QPrinter(QPrinter.PrinterMode.HighResolution)
+            printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat); printer.setOutputFileName(str(out))
+            def execute(dlg):
+                dlg.copies.setValue(2); dlg.print_btn.click()
+                self.assertEqual(dlg.result(),QDialog.DialogCode.Accepted)
+                return dlg.result()
+            with patch.object(output_ui.QPrinterInfo,'availablePrinterNames',return_value=['Synthetic PDF device']), \
+                 patch.object(output_ui.QPrinterInfo,'defaultPrinterName',return_value='Synthetic PDF device'), \
+                 patch.object(output_ui,'printer_capabilities',return_value=caps), \
+                 patch.object(output_ui,'open_printer',return_value=printer), \
+                 patch.object(output_ui.PrintPreviewDialog,'exec',execute):
+                output_ui.preview_and_print(None,sheet,[doc])
+            pages=PdfReader(out).pages
+            self.assertEqual(len(pages),2)
+            self.assertAlmostEqual(float(pages[0].mediabox.width),288,delta=.8)
+            self.assertAlmostEqual(float(pages[0].mediabox.height),144,delta=.8)
     def test_barcode_selector_all_formats_render_at_default_size(self):
         from quick_label.codes import BARCODE_EXAMPLES
         from quick_label.render import raster_page
