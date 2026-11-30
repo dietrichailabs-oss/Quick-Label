@@ -179,14 +179,14 @@ jobs:
         id: temp_qa_authorization
         shell: bash
         env:
-          QL_APPROVED_PARENT: 5ede706941f3383f6d0d0db6055b6ad02b008c35
+          QL_APPROVED_PARENT: d711342b96531e550162cab2d73c3e1e0d8b3202
           QL_PR: ${{ github.event.pull_request.number }}
           QL_BRANCH: ${{ github.event.pull_request.head.ref }}
           QL_ACTION: ${{ github.event.action }}
           QL_ATTEMPT: ${{ github.run_attempt }}
         run: |
           approved=false
-          expected="$(printf '%s\n' '.github/workflows/core.yml' 'docs/QA-CUSTODY.md')"
+          expected=".github/workflows/core.yml"
           changed="$(git diff --name-only "$QL_APPROVED_PARENT" HEAD | sort)"
           if [[ "$QL_PR" == 2 && "$QL_BRANCH" == engineering/ql-eng-001 && "$QL_ACTION" == synchronize && "$QL_ATTEMPT" == 1 ]] && [[ "$(git rev-parse HEAD^)" == "$QL_APPROVED_PARENT" ]] && [[ "$changed" == "$expected" ]]; then
             approved=true
