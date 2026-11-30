@@ -10,12 +10,12 @@ Keep public GitHub limited to source, synthetic fixtures and sanitized evidence 
 
 Windows (PowerShell):
 ```powershell
-python packaging/stage_candidate.py --platform windows --installer packages/QuickLabel-0.1.0-dev4-Windows-x64-UNSIGNED.exe --zip packages/QuickLabel-0.1.0-dev4-Windows-x64-UNSIGNED.zip --output "D:/Private-QA/QuickLabel-Windows" --source-dir "D:/Private-QA/upstream-sources"
+python packaging/stage_candidate.py --platform windows --installer packages/QuickLabel-0.1.0-dev5-Windows-x64-UNSIGNED.exe --zip packages/QuickLabel-0.1.0-dev5-Windows-x64-UNSIGNED.zip --output "D:/Private-QA/QuickLabel-Windows" --source-dir "D:/Private-QA/upstream-sources"
 ```
 
 Linux:
 ```bash
-python packaging/stage_candidate.py --platform linux --installer 'packages/quick-label_0.1.0~dev4_amd64.deb' --output "$HOME/private-qa/QuickLabel-Linux" --source-dir "$HOME/private-qa/upstream-sources"
+python packaging/stage_candidate.py --platform linux --installer 'packages/quick-label_0.1.0~dev5_amd64.deb' --output "$HOME/private-qa/QuickLabel-Linux" --source-dir "$HOME/private-qa/upstream-sources"
 ```
 
 Replace example paths with actual authorized locations. Create the parent directory first; the output directory must not already exist. The script verifies Windows ZIP contents and Linux installed document archive entries, copies the exact bytes, records file sizes and SHA-256, and writes manifest.json with immutable source SHA. The staged files include shared README, MIT license, runtime inventory, preliminary license metadata, frozen-file inventory, exact verified Qt source archives and source manifest. No upload occurs.
@@ -40,3 +40,7 @@ The one-time public artifact authorization was consumed by run 46335301063 for d
 ## Dev4 temporary retest authorization — 2026-11-30
 
 Chairman approved a new 72-hour public Actions download window specifically for the validated dev4 QR-rotation and printer-picker fixes. The first PR #2 synchronization on engineering/ql-eng-001 whose direct parent is `5ede706941f3383f6d0d0db6055b6ad02b008c35` and whose only changes are the workflow and this custody document is authorized. The same retention and no-release restrictions apply. Later commits and reruns do not inherit approval. Existing dev3 archives remain separate; use dev4 for the focused native retest.
+
+## Dev5 owner-reported Apply button follow-up
+
+Dev5 improves explicit Apply feedback and property panel sizing. Prior dev4 temporary upload approval does not authorize dev5. New package execution pending.

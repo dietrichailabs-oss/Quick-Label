@@ -111,7 +111,7 @@ jobs:
           Check-Exe 'baseline-compiler' $iscc ('"' + (Join-Path $baseline 'packaging/quick-label.iss') + '"') 180
           Check-Exe 'current-compiler' $iscc ('"' + (Resolve-Path 'packaging/quick-label.iss').Path + '"') 180
           $oldSetup = (Resolve-Path (Join-Path $baseline 'packages/QuickLabel-0.1.0-dev1-Windows-x64-UNSIGNED.exe')).Path
-          $setup = (Resolve-Path 'packages/QuickLabel-0.1.0-dev4-Windows-x64-UNSIGNED.exe').Path
+          $setup = (Resolve-Path 'packages/QuickLabel-0.1.0-dev5-Windows-x64-UNSIGNED.exe').Path
           Get-FileHash $setup -Algorithm SHA256 | Format-List
           $target = Join-Path $env:RUNNER_TEMP 'QuickLabel-install'
           $fixture = Join-Path $env:RUNNER_TEMP 'ql-upgrade-fixture.json'
@@ -125,7 +125,7 @@ jobs:
           if ((Get-FileHash (Join-Path $target 'README.txt')).Hash -ne (Get-FileHash 'packaging/README.txt').Hash) { throw 'Installed README differs from shared guide' }
           Write-Host 'Windows installed shared README: verified'
           Check-Exe 'verify-upgrade-fixture' (Join-Path $target 'QuickLabel.exe') @('--verify-upgrade-fixture',('"'+$fixture+'"'))
-          Write-Host 'Windows installed dev4: schema-1 project, template, recovery, preferences preserved'
+          Write-Host 'Windows installed dev5: schema-1 project, template, recovery, preferences preserved'
           $uninstaller = Join-Path $target 'unins000.exe'
           Check-Exe 'uninstall' $uninstaller @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
           if (Test-Path (Join-Path $target 'QuickLabel.exe')) { throw 'Uninstall left executable' }
@@ -133,9 +133,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'User data retention after removal failed' }
           Write-Host 'Windows uninstall: user data preserved'
           Write-Host 'START: Windows ZIP validation'
-          python packaging/windows_zip.py $setup packages/QuickLabel-0.1.0-dev4-Windows-x64-UNSIGNED.zip
+          python packaging/windows_zip.py $setup packages/QuickLabel-0.1.0-dev5-Windows-x64-UNSIGNED.zip
           if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP validation failed' }
-          python packaging/stage_candidate.py --platform windows --installer $setup --zip packages/QuickLabel-0.1.0-dev4-Windows-x64-UNSIGNED.zip --output (Join-Path $env:RUNNER_TEMP 'ql-custody-windows') --source-dir (Join-Path $env:RUNNER_TEMP 'ql-upstream-sources')
+          python packaging/stage_candidate.py --platform windows --installer $setup --zip packages/QuickLabel-0.1.0-dev5-Windows-x64-UNSIGNED.zip --output (Join-Path $env:RUNNER_TEMP 'ql-custody-windows') --source-dir (Join-Path $env:RUNNER_TEMP 'ql-upstream-sources')
           if ($LASTEXITCODE -ne 0) { throw 'Windows custody staging failed' }
       - name: Linux frozen and installed executable smoke
         if: runner.os == 'Linux'
@@ -150,7 +150,7 @@ jobs:
           quick-label --smoke-test
           python packaging/seed_upgrade.py "$baseline" "$fixture"
           bash packaging/build_deb.sh
-          pkg='packages/quick-label_0.1.0~dev4_amd64.deb'
+          pkg='packages/quick-label_0.1.0~dev5_amd64.deb'
           sha256sum "$pkg"
           dpkg-deb -I "$pkg"
           sudo apt-get install -y "./$pkg"
@@ -159,7 +159,7 @@ jobs:
           echo 'Linux installed shared README: verified'
           quick-label --smoke-test
           quick-label --verify-upgrade-fixture "$fixture"
-          echo 'Linux installed dev4: schema-1 project, template, recovery, preferences preserved'
+          echo 'Linux installed dev5: schema-1 project, template, recovery, preferences preserved'
           xvfb-run -a env QT_QPA_PLATFORM=xcb quick-label --smoke-test
           echo 'Linux virtual X11 desktop startup and smoke passed'
           sudo unshare --net -- runuser -u "$(id -un)" -- env QT_QPA_PLATFORM=offscreen /usr/bin/quick-label --smoke-test

@@ -214,7 +214,7 @@ class Window(QMainWindow):
         self.snap.setText('Snap (1/8 in)' if self.units=='in' else 'Snap (2 mm)')
         self.scroll=QScrollArea(); self.scroll.setWidgetResizable(True); self.scroll.setMinimumSize(160,150); self.scroll.setWidget(self.canvas)
         split.addWidget(self.scroll)
-        right_scroll=QScrollArea(); right_scroll.setWidgetResizable(True); right_scroll.setMinimumWidth(245); right_scroll.setMaximumWidth(355)
+        self.right_scroll=QScrollArea(); right_scroll=self.right_scroll; right_scroll.setWidgetResizable(True); right_scroll.setMinimumWidth(245); right_scroll.setMaximumWidth(355)
         right=QFrame(); right.setObjectName('panel'); rp=QVBoxLayout(right)
         rp.addWidget(heading('LABEL PROPERTIES'))
         form=QFormLayout(); rp.addLayout(form)
@@ -224,13 +224,16 @@ class Window(QMainWindow):
         rp.addWidget(button('Apply label settings',self.apply_document))
         rp.addWidget(heading('ELEMENT PROPERTIES'))
         self.element_panel=QWidget(); ef=QFormLayout(self.element_panel); ef.setContentsMargins(0,0,0,0)
+        ef.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        ef.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         self.fields={}
         for key,label,lo,hi in [('x','X',-1000,1000),('y','Y',-1000,1000),('width','Width',.001,1000),
                 ('height','Height',.001,1000),('rotation','Rotation',-360,360),('font_size','Font size (pt)',1,300)]:
             box=spin(lo,hi,3 if key in ('x','y','width','height') else 1); self.fields[key]=box; ef.addRow(label,box)
         self.text=QPlainTextEdit(); self.text.setMaximumHeight(85); ef.addRow('Content',self.text)
         self.qr_builder=button('Configure QR content',self.configure_qr); ef.addRow(self.qr_builder)
-        self.font=QFontComboBox(); ef.addRow('Font',self.font)
+        self.font=QFontComboBox(); self.font.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.font.setMinimumContentsLength(10); ef.addRow('Font',self.font)
         self.bold=QCheckBox('Bold'); self.italic=QCheckBox('Italic')
         fmt=QWidget(); fl=QHBoxLayout(fmt); fl.setContentsMargins(0,0,0,0); fl.addWidget(self.bold); fl.addWidget(self.italic)
         ef.addRow('Style',fmt)
@@ -239,7 +242,12 @@ class Window(QMainWindow):
         w,self.foreground=color_row(self); ef.addRow('Foreground',w)
         w,self.background=color_row(self); ef.addRow('Fill color',w)
         self.filled=QCheckBox('Filled'); ef.addRow(self.filled)
-        ef.addRow(button('Apply element settings',self.apply_element,True))
+        self.apply_element_btn=button('Apply element settings',self.apply_element,True)
+        ef.addRow(self.apply_element_btn)
+        self.apply_feedback=QLabel(); self.apply_feedback.setWordWrap(True)
+        self.apply_feedback.setTextFormat(Qt.TextFormat.PlainText); ef.addRow(self.apply_feedback)
+        self.background.setToolTip('Enable Filled to show the fill color on text and shapes.')
+        self.filled.setToolTip('Enable the element background or shape fill.')
         rp.addWidget(self.element_panel)
         rp.addWidget(heading('BATCH & COPIES'))
         self.csv_label=QLabel('No CSV loaded'); self.csv_label.setTextFormat(Qt.TextFormat.PlainText); self.csv_label.setWordWrap(True); rp.addWidget(self.csv_label)
@@ -325,6 +333,7 @@ class Window(QMainWindow):
     def load_element(self):
         idx=self.canvas.index
         self.element_panel.setEnabled(0<=idx<len(self.doc.elements))
+        self.apply_feedback.clear()
         if not 0<=idx<len(self.doc.elements): return
         e=self.doc.elements[idx]
         for k,box in self.fields.items():
@@ -375,7 +384,16 @@ class Window(QMainWindow):
         values.update(text=self.text.toPlainText(),font=self.font.currentFont().family(),bold=self.bold.isChecked(),
                       italic=self.italic.isChecked(),align=self.align.currentText(),barcode=self.barcode.currentText(),
                       foreground=self.foreground.text(),background=self.background.text(),filled=self.filled.isChecked())
-        self.commit_element(i,values,refresh_panel=True)
+        if self.commit_element(i,values,refresh_panel=True):
+            element=self.doc.elements[i]
+            message='Element settings applied.'
+            if element.kind in ('text','rectangle','circle') and not element.filled:
+                message+=' Filled is off; enable it to show the fill color.'
+            self.apply_feedback.setText(message)
+            self.statusBar().showMessage(message,6000)
+            return True
+        self.apply_feedback.setText('Settings not applied. Correct the invalid value and try again.')
+        return False
     def commit_element(self,i,values,refresh_panel=True):
         before=self.snapshot()
         try:

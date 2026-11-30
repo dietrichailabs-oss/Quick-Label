@@ -26,7 +26,8 @@ Choose New, a built-in template, or enter custom dimensions. Select mm or
 inches. Add text, a barcode, QR code, image, rectangle, circle or line.
 Drag items and resize using the handle. Select an item to edit its
 position, dimensions, rotation, fonts and colors in the properties panel.
-Apply the settings before switching items. Use typing or arrow buttons for
+Apply the settings before switching items. Enable Filled to display a
+shape or text background color; the Apply button reports the result. Use typing or arrow buttons for
 numeric properties; scrolling does not change them. Insert field token and
 Configure QR content change only the content. Use Undo/Redo as needed.
 Choose Save to create a .qlabel project. More > Save As makes a copy.

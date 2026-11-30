@@ -201,6 +201,31 @@ class AcceptanceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'No pages sent'):
                 output_ui.prepare_selected_printer(printer,sheet)
             configure.assert_called_once_with(printer,sheet)
+    def test_apply_element_button_click_updates_fill_and_rotation(self):
+        for native in (True,False):
+            with self.subTest(native=native),tempfile.TemporaryDirectory() as td:
+                w=Window(native_frame=native,library_root=td)
+                try:
+                    w.resize(950,650); w.show(); self.app.processEvents()
+                    w.add('rectangle'); w.background.setText('#fffff0')
+                    w.filled.setChecked(True); w.fields['rotation'].setValue(12)
+                    w.right_scroll.ensureWidgetVisible(w.apply_element_btn); self.app.processEvents()
+                    self.assertTrue(w.apply_element_btn.isEnabled())
+                    self.assertTrue(w.apply_element_btn.isVisible())
+                    QTest.mouseClick(w.apply_element_btn,Qt.MouseButton.LeftButton)
+                    self.app.processEvents()
+                    self.assertEqual(w.doc.elements[0].background,'#fffff0')
+                    self.assertTrue(w.doc.elements[0].filled)
+                    self.assertEqual(w.doc.elements[0].rotation,12)
+                    self.assertIn('applied',w.apply_feedback.text())
+                    w.filled.setChecked(False)
+                    w.right_scroll.ensureWidgetVisible(w.apply_element_btn)
+                    QTest.mouseClick(w.apply_element_btn,Qt.MouseButton.LeftButton)
+                    self.assertFalse(w.doc.elements[0].filled)
+                    self.assertIn('Filled is off',w.apply_feedback.text())
+                    w.undo(); self.assertTrue(w.doc.elements[0].filled)
+                finally:
+                    w.saved=w.doc.dumps(); w.close()
     def test_invalid_project_fields(self):
         for raw in ('{"schema":1,"schema":2}', '{"schema":2,"width":1,"height":1,"background":"#ffffff","elements":[{"kind":[]}],"sheet":null}', '{"schema":2,"width":1,"height":1,"background":"#ffffff","elements":[{"barcode":[]}],"sheet":null}'):
             with self.subTest(raw=raw),self.assertRaises(ValueError): Document.loads(raw)
