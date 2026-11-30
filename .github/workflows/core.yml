@@ -1,0 +1,207 @@
+name: Quick Label engineering regression
+on:
+  push:
+    branches: ["engineering/**", main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3
+      - run: python -m pip install -c requirements-engineering.txt . pypdf zxing-cpp
+      - run: python -m compileall -q quick_label tests
+      - run: python -m unittest discover -s tests -v
+  packages:
+    timeout-minutes: 20
+    needs: desktop
+    # Public PRs from forks must not execute package/install jobs.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libdbus-1-3 libfontconfig1 libfreetype6 libcups2t64 xvfb xauth
+      - run: python -m pip install -c requirements-engineering.txt . pyinstaller
+      - name: Preliminary runtime dependency inventory
+        shell: bash
+        run: |
+          mkdir -p build packages
+          python -m pip list --format=freeze > build/runtime-inventory.txt
+          cat build/runtime-inventory.txt
+      - name: Rebuild schema-1 baseline from exact recorded source
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline="$RUNNER_TEMP/ql-baseline"
+          git worktree add --detach "$baseline" d25b998085e65ebb99bad99b19295ba4f4f5a9e8
+          python -m pip install --no-deps "$baseline"
+          mkdir -p "$baseline/build" "$baseline/packages"
+          python -m pip list --format=freeze > "$baseline/build/runtime-inventory.txt"
+          python "$baseline/packaging/build_frozen.py"
+          python -m pip install --no-deps .
+      - name: Collect exact dependency metadata and notices
+        run: python packaging/inventory.py collect
+      - name: Verify upstream Qt source archives and include notices
+        timeout-minutes: 5
+        shell: bash
+        run: python packaging/qt_sources.py --source-dir "$RUNNER_TEMP/ql-upstream-sources"
+      - run: python packaging/build_frozen.py
+      - run: python packaging/inventory.py frozen
+      - name: Windows frozen and installed executable smoke
+        if: runner.os == 'Windows'
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Check-Exe($label, $exe, $arguments, $seconds = 120) {
+            Write-Host "START: $label"
+            $log = Join-Path $env:RUNNER_TEMP ("ql-diagnostic-" + $label + ".txt")
+            Remove-Item $log -ErrorAction SilentlyContinue
+            $env:QL_DIAGNOSTIC_LOG = $log
+            $p = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
+            try {
+              if (!$p.WaitForExit($seconds * 1000)) {
+                & taskkill.exe /PID $p.Id /T /F | Out-Host
+                throw "TIMEOUT: $label after $seconds seconds"
+              }
+              $p.Refresh()
+              if ($p.ExitCode -ne 0) { throw "FAIL: $label ($($p.ExitCode))" }
+              Write-Host "PASS: $label"
+            } finally {
+              if (Test-Path $log) { Get-Content $log | Out-Host }
+              Remove-Item Env:QL_DIAGNOSTIC_LOG -ErrorAction SilentlyContinue
+              $p.Dispose()
+            }
+          }
+          Check-Exe 'current-frozen-smoke' (Resolve-Path 'dist/QuickLabel/QuickLabel.exe').Path '--smoke-test'
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw 'Inno Setup 6 not available on runner' }
+          $baseline = Join-Path $env:RUNNER_TEMP 'ql-baseline'
+          Check-Exe 'baseline-compiler' $iscc ('"' + (Join-Path $baseline 'packaging/quick-label.iss') + '"') 180
+          Check-Exe 'current-compiler' $iscc ('"' + (Resolve-Path 'packaging/quick-label.iss').Path + '"') 180
+          $oldSetup = (Resolve-Path (Join-Path $baseline 'packages/QuickLabel-0.1.0-dev1-Windows-x64-UNSIGNED.exe')).Path
+          $setup = (Resolve-Path 'packages/QuickLabel-1.0.0-Windows-x64-UNSIGNED.exe').Path
+          Get-FileHash $setup -Algorithm SHA256 | Format-List
+          $target = Join-Path $env:RUNNER_TEMP 'QuickLabel-install'
+          $fixture = Join-Path $env:RUNNER_TEMP 'ql-upgrade-fixture.json'
+          Check-Exe 'baseline-install' $oldSetup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="'+$target+'"'))
+          Check-Exe 'baseline-installed-smoke' (Join-Path $target 'QuickLabel.exe') '--smoke-test'
+          Write-Host 'START: seed-upgrade-fixture'
+          python packaging/seed_upgrade.py $baseline $fixture
+          if ($LASTEXITCODE -ne 0) { throw 'Baseline fixture creation failed' }
+          $beforeRefusal = (Get-FileHash (Join-Path $target 'QuickLabel.exe') -Algorithm SHA256).Hash
+          Write-Host 'START: silent setup without EULA acceptance'
+          $refused = Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$target`"") -PassThru
+          if (!$refused.WaitForExit(60000)) { & taskkill.exe /PID $refused.Id /T /F | Out-Host; throw 'EULA refusal timed out' }
+          if ($refused.ExitCode -eq 0) { throw 'Silent setup did not refuse missing EULA acceptance' }
+          if ((Get-FileHash (Join-Path $target 'QuickLabel.exe') -Algorithm SHA256).Hash -ne $beforeRefusal) { throw 'Refused setup modified existing executable' }
+          if (Test-Path (Join-Path $target 'EULA.txt')) { throw 'Refused setup wrote EULA payload' }
+          Write-Host 'PASS: silent setup refused before installing new payload'
+          Check-Exe 'current-upgrade-install' $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/ACCEPTEULA=yes',"/DIR=`"$target`"")
+          Check-Exe 'current-installed-smoke' (Join-Path $target 'QuickLabel.exe') '--smoke-test'
+          if ((Get-FileHash (Join-Path $target 'README.txt')).Hash -ne (Get-FileHash 'packaging/README.txt').Hash) { throw 'Installed README differs from shared guide' }
+          Write-Host 'Windows installed shared README: verified'
+          foreach ($name in @('EULA.txt','LICENSE')) {
+            if ((Get-FileHash (Join-Path $target $name) -Algorithm SHA256).Hash -ne (Get-FileHash $name -Algorithm SHA256).Hash) { throw "Installed document differs: $name" }
+          }
+          Write-Host 'PASS: installed EULA and MIT license exact'
+          $tokens=$null; $parseErrors=$null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'packaging/Sign-QuickLabel.ps1').Path,[ref]$tokens,[ref]$parseErrors)
+          if ($parseErrors.Count -gt 0) { throw ('Signing script syntax failure: ' + ($parseErrors -join '; ')) }
+          Write-Host 'PASS: local signing script parses (no signing key in CI)'
+          Check-Exe 'verify-upgrade-fixture' (Join-Path $target 'QuickLabel.exe') @('--verify-upgrade-fixture',('"'+$fixture+'"'))
+          Write-Host 'Windows installed 1.0.0 candidate: schema-1 project, template, recovery, preferences preserved'
+          $uninstaller = Join-Path $target 'unins000.exe'
+          Check-Exe 'uninstall' $uninstaller @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
+          if (Test-Path (Join-Path $target 'QuickLabel.exe')) { throw 'Uninstall left executable' }
+          python packaging/verify_upgrade.py $fixture
+          if ($LASTEXITCODE -ne 0) { throw 'User data retention after removal failed' }
+          Write-Host 'Windows uninstall: user data preserved'
+          Write-Host 'START: Windows ZIP validation'
+          python packaging/windows_zip.py $setup packages/QuickLabel-1.0.0-Windows-x64-UNSIGNED.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP validation failed' }
+          python packaging/stage_candidate.py --platform windows --installer $setup --zip packages/QuickLabel-1.0.0-Windows-x64-UNSIGNED.zip --output (Join-Path $env:RUNNER_TEMP 'ql-custody-windows') --source-dir (Join-Path $env:RUNNER_TEMP 'ql-upstream-sources')
+          if ($LASTEXITCODE -ne 0) { throw 'Windows custody staging failed' }
+      - name: Linux frozen and installed executable smoke
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./dist/QuickLabel/QuickLabel --smoke-test
+          baseline="$RUNNER_TEMP/ql-baseline"
+          fixture="$RUNNER_TEMP/ql-upgrade-fixture.json"
+          bash "$baseline/packaging/build_deb.sh"
+          sudo apt-get install -y "$baseline/packages/quick-label_0.1.0~dev1_amd64.deb"
+          quick-label --smoke-test
+          python packaging/seed_upgrade.py "$baseline" "$fixture"
+          bash packaging/build_deb.sh
+          pkg='packages/quick-label_1.0.0_amd64.deb'
+          sha256sum "$pkg"
+          dpkg-deb -I "$pkg"
+          sudo apt-get install -y "./$pkg"
+          cmp packaging/README.txt /usr/share/doc/quick-label/README.txt
+          cmp EULA.txt /usr/share/doc/quick-label/EULA.txt
+          cmp LICENSE /usr/share/doc/quick-label/copyright
+          echo 'Linux installed EULA and MIT license exact'
+          sha256sum /usr/share/doc/quick-label/README.txt
+          echo 'Linux installed shared README: verified'
+          quick-label --smoke-test
+          quick-label --verify-upgrade-fixture "$fixture"
+          echo 'Linux installed 1.0.0 candidate: schema-1 project, template, recovery, preferences preserved'
+          xvfb-run -a env QT_QPA_PLATFORM=xcb quick-label --smoke-test
+          echo 'Linux virtual X11 desktop startup and smoke passed'
+          sudo unshare --net -- runuser -u "$(id -un)" -- env QT_QPA_PLATFORM=offscreen /usr/bin/quick-label --smoke-test
+          echo 'Linux installed application smoke in isolated network namespace passed'
+          sudo dpkg -r quick-label
+          test ! -e /usr/bin/quick-label
+          test ! -e /opt/quick-label/QuickLabel
+          python packaging/verify_upgrade.py "$fixture"
+          echo 'Linux uninstall: user data preserved'
+          python packaging/stage_candidate.py --platform linux --installer "$pkg" --output "$RUNNER_TEMP/ql-custody-linux" --source-dir "$RUNNER_TEMP/ql-upstream-sources"
+      - name: Report inventory summary
+        shell: bash
+        run: |
+          python -c "import json; a=json.load(open('build/runtime-metadata.json')); print(*[(x['name'],x['version'],x['license_expression'] or x['license_classifiers'],len(x['license_file_candidates'])) for x in a],sep='\\n')"
+      # Standing Chairman approval: temporary test archives on this exact
+      # repository's engineering PR/branch only. Never publish release assets.
+      - name: Retain temporary QA candidate (72 hours)
+        if: success() && github.repository == 'dietrichailabs-oss/Quick-Label' && github.event_name == 'pull_request' && github.event.pull_request.number == 2 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'engineering/ql-eng-001'
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickLabel-QA-UNRELEASED-${{ runner.os }}-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ql-custody-${{ runner.os == 'Windows' && 'windows' || 'linux' }}/*
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      # No release tags, release upload or signing credentials.

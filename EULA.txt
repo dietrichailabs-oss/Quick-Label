@@ -1,0 +1,42 @@
+QUICK LABEL END USER LICENSE AGREEMENT
+Version 1.0.0
+
+This End User License Agreement ("Agreement") is between you and Dietrich AI Labs ("Publisher") for Quick Label ("Software"). By accepting this Agreement during installation or using the distributed Software, you agree to the following terms, subject to the open-source rights expressly preserved below.
+
+1. LICENSE
+The Publisher permits installation and use of the Software for lawful personal, educational, or business purposes. Original Quick Label code is provided under the MIT License included with the Software. Nothing in this Agreement restricts, revokes, or supersedes rights granted by the MIT License or applicable third-party open-source licenses, including rights to use, modify, redistribute, replace, relink, and reverse engineer covered components as permitted by those licenses.
+
+2. USER CONTENT
+You retain ownership of labels, imported images, CSV data, barcode and QR content, projects, templates, and other content you create or open with the Software. You are responsible for ensuring that you have the right to use, edit, print, export, or distribute that content.
+
+3. LOCAL STORAGE AND BACKUPS
+The Software stores settings, recent-file history, projects, templates, and recovery records locally. Recovery and autosave features reduce risk but do not replace independent backups. You are responsible for maintaining backups of important files. Labels and QR codes can contain sensitive information, including credentials; protect those files and printed materials appropriately.
+
+4. LABEL AND PRINTER COMPATIBILITY
+Printer drivers, paper stock, printable margins, scaling, and scanner behavior vary. The Publisher does not guarantee compatibility with every printer, label stock, barcode reader, or application. Review exported and previewed files, verify actual-size calibration and scan a sample before batch printing. Quick Label does not allocate registered product identifiers, certify barcodes, or issue postage.
+
+5. NO AUTOMATIC CLOUD SERVICE
+The Software does not require a Publisher-operated cloud account. Files opened from synchronized or network locations may still be processed by the provider of those locations under its own terms.
+
+6. THIRD-PARTY COMPONENTS
+The Software may include or use open-source components described in the installed license and third-party notices. Third-party components remain governed by their respective licenses. Where a term conflicts with a component's license, that license controls for the component.
+
+7. PROHIBITED USE
+You may not use the Software unlawfully, infringe intellectual-property rights, or misrepresent the Publisher as endorsing content created with the Software. This section does not limit rights granted under applicable open-source licenses.
+
+8. DISCLAIMER
+THE SOFTWARE IS PROVIDED "AS IS" WITHOUT WARRANTIES OF ANY KIND TO THE MAXIMUM EXTENT PERMITTED BY LAW. THE PUBLISHER DOES NOT GUARANTEE ERROR-FREE OPERATION, PERFECT PRINT OR SCAN COMPATIBILITY, OR RECOVERY OF LOST DATA.
+
+9. LIMITATION OF LIABILITY
+TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE PUBLISHER WILL NOT BE LIABLE FOR INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING LOST DATA, LOST PROFITS, OR BUSINESS INTERRUPTION. Nothing in this Agreement excludes rights or remedies that cannot lawfully be excluded.
+
+10. TERMINATION
+You may stop using and uninstall the Software at any time. Termination of this Agreement does not terminate rights granted independently by the MIT License or applicable third-party open-source licenses.
+
+11. GOVERNING LAW
+This Agreement is governed by the laws of the State of New Jersey, United States, without regard to conflict-of-law rules, subject to mandatory applicable consumer protections.
+
+12. CONTACT
+Publisher: Dietrich AI Labs
+Project: Quick Label
+Website: https://dietrichailabs.com

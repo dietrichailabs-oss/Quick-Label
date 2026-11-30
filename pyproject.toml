@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "quick-label"
+version = "1.0.0"
+description = "Offline desktop label designer — engineering foundation"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["PySide6-Essentials>=6.8,<7", "reportlab>=4.4,<5", "qrcode>=8,<9", "Pillow>=11,<13"]
+[tool.setuptools.packages.find]
+include = ["quick_label*"]
+
+[tool.setuptools.package-data]
+quick_label = ["assets/*.svg"]
