@@ -19,6 +19,9 @@ SOURCES=(
     {'name':'Qt-base','version':'6.12.0','bytes':51220268,
      'url':'https://download.qt.io/archive/qt/6.12/6.12.0/submodules/qtbase-everywhere-src-6.12.0.tar.xz',
      'sha256':'a951bd163c7b80fc6b8c88d7668fb56abf91c152373e13c10666763238131307'},
+    {'name':'Qt-Wayland','version':'6.12.0','bytes':908828,
+     'url':'https://download.qt.io/archive/qt/6.12/6.12.0/submodules/qtwayland-everywhere-src-6.12.0.tar.xz',
+     'sha256':'ae14d9bcf1bb3c300a3ab2e6a53f50284e5c6c966a4ac4cc5aedcb1bc74e4d02'},
     {'name':'Qt-for-Python','version':'6.12.0','bytes':18211772,
      'url':'https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.12.0-src/pyside-setup-everywhere-src-6.12.0.tar.xz',
      'sha256':'099c1a597cf33c1b000e11cf68a0b82d216fb802bf81726efc720394f10c7751'},
@@ -96,7 +99,7 @@ def main():
         texts=license_texts(archive,notices/source['name'])
         rows.append({**source,'archive':archive.name,'license_files':texts})
     (notices/'SOURCE-MANIFEST.json').write_text(json.dumps(rows,indent=2)+'\n',encoding='utf-8')
-    print('Verified upstream Qt-base and Qt-for-Python source archives and copied license texts.')
+    print('Verified upstream Qt-base, Qt-Wayland and Qt-for-Python source archives and copied license texts.')
     print('Other bundled Qt modules, native libraries and full redistribution obligations remain subject to review.')
 
 if __name__=='__main__': main()
