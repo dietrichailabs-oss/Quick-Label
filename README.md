@@ -2,36 +2,43 @@
 
 <img src="docs/banner.svg" alt="Quick Label — design, generate, print" width="100%">
 
-**Dietrich AI Labs** · Offline desktop label design · Target 1.0.0
+**Design it. Print it. Stick it.**
 
-> Engineering development only. No authorized release or printer compatibility certification. Independent QA and Chairman approval are mandatory before publication.
+Free desktop label design and printing for Windows and Linux, by Dietrich AI Labs.
 
-Quick Label is designed for local label creation, batch generation and printing without subscriptions, accounts or cloud processing.
+Create professional labels, generate batches from CSV files, and print or export directly from a local desktop application. No subscriptions. No mandatory account. No publisher-operated cloud processing.
 
-### Features in the development branch
+## Quick Label 1.0.0
 
-- Custom label dimensions, visual design, editable text/images/shapes, layers, undo/redo, rulers and guides.
-- Code 128, Code 39, UPC-A, EAN-13, EAN-8 and QR codes.
-- CSV mapping, record selection, numbering and copies.
-- Built-in designs, custom templates and local recovery.
-- Actual-dimension PDF and PNG output, sheet preview, native print dialog and calibration.
-- US Letter and A4 stock presets, with published dimensions and limitations recorded in [stock geometry](docs/STOCK-PRESETS.md).
+[Release preparation and verified downloads](https://github.com/dietrichailabs-oss/Quick-Label/releases) · [User guide](docs/USER-GUIDE.md) · [Support and issues](https://github.com/dietrichailabs-oss/Quick-Label/issues)
 
-### Development setup
+The signed Windows and Linux 1.0.0 candidates have been built and checked. Publication is being prepared; download links become public only once the release is published.
 
-Use Python 3.12 and a clean virtual environment:
+| Platform | Package |
+| --- | --- |
+| Windows x64 | ZIP with signed setup EXE and README |
+| Linux x64 | Debian package, Ubuntu 24.04 baseline |
 
-```text
-python -m pip install .
-python -m quick_label
-```
+## Features
+- Drag-and-drop label designer, custom dimensions, text, images and shapes.
+- Code 128, Code 39, UPC-A, EAN-13, EAN-8 and QR.
+- CSV-driven batch generation, record quantities and sequential numbering.
+- Custom templates, undo/redo, rulers, guides and local recovery.
+- Single unified printing window: live preview, installed printers, paper sizes, orientation, copies and supported driver settings.
+- Actual-size PDF and PNG export, calibration and partial label sheets.
+- Dark/light themes with integrated desktop window controls.
 
-Use `python -m quick_label --native-frame` if integrated window controls do not work properly on your desktop. For developer testing, use `python -m pip install . pypdf zxing-cpp`, then `python -m unittest discover -s tests -v`.
+## Get started
+On Windows, extract the ZIP, run the signed setup executable, and review the EULA. On Linux, install the downloaded package using `sudo apt install ./quick-label_1.0.0_amd64.deb`. Use the included README or [user guide](docs/USER-GUIDE.md) for design, templates, CSV data and printing.
 
-See the [user guide](docs/USER-GUIDE.md), [package instructions](docs/PACKAGING.md), and [engineering tracker](https://github.com/dietrichailabs-oss/Quick-Label/issues/1). Windows and Ubuntu hosted CI results are engineering evidence, not native Windows 10/11, Ubuntu or Lubuntu desktop certification.
+## Compatibility and privacy
+Windows and Ubuntu hosted CI passed 62/62 tests each. Independent QA verified the signed Windows package and the owner confirmed a successful physical print. Individual Windows versions, additional Linux distros, clean-machine trust and physical printer/stock/scanner combinations are not fully independently certified. A self-signed Windows installer may trigger OS trust warnings. Verify actual-size output and scan a sample before batch printing.
 
-### Privacy and distribution
+Projects, templates and recovery data remain local during normal operation. QR contents are not automatically opened or fetched.
 
-Projects, templates, imported data and recovery copies stay local during normal application operation. QR content is not opened or fetched. Wi-Fi QR content may contain a plaintext network password; share and store such labels carefully.
+## Source and license
+Original Quick Label code is [MIT licensed](LICENSE). The [EULA](EULA.txt) preserves applicable open-source rights. Third-party notices and source obligations remain subject to the applicable component licenses. See [packaging instructions](docs/PACKAGING.md), [stock geometry](docs/STOCK-PRESETS.md) and [distribution review](docs/DISTRIBUTION-REVIEW.md).
 
-Original Quick Label code is licensed under the [MIT License](LICENSE). Third-party dependencies retain their respective licenses; applicable notices and source obligations are handled during packaging. No external platform/API approval is required for the offline scope. No public installer has been released. The intended Windows download is a single ZIP with only the setup EXE and README.txt (EULA, MIT license and notices installed by setup); Linux will use a separate .deb package containing the identical [README.txt](packaging/README.txt).
+Development: Python 3.12, `python -m pip install .`, then `python -m quick_label`. Use `--native-frame` for standard window controls if needed.
+
+[Dietrich AI Labs](https://dietrichailabs.com)
