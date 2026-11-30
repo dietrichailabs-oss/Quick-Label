@@ -26,8 +26,10 @@ Choose New, a built-in template, or enter custom dimensions. Select mm or
 inches. Add text, a barcode, QR code, image, rectangle, circle or line.
 Drag items and resize using the handle. Select an item to edit its
 position, dimensions, rotation, fonts and colors in the properties panel.
-Apply the settings before switching items. Enable Filled to display a
-shape or text background color; the Apply button reports the result. Use typing or arrow buttons for
+Apply the settings before switching items. Enable Filled to display the
+chosen background for shapes, text, QR and barcodes. Codes require a
+light background and dark marks. Black on white is safest for scanners.
+The Apply button reports the result. Use typing or arrow buttons for
 numeric properties; scrolling does not change them. Insert field token and
 Configure QR content change only the content. Use Undo/Redo as needed.
 Choose Save to create a .qlabel project. More > Save As makes a copy.
@@ -65,8 +67,10 @@ For a partially used sheet, enter the first available slot (1-based).
 Use More > Calibration sheet preview, export or print. Print a test on
 plain paper at actual size and compare it with the stock. Adjust the
 horizontal and vertical calibration offsets as needed.
-Select Preview, then Print. Choose the installed printer in the native
-printer dialog. Quick Label validates the design and selected printer's
+Print opens Quick Label's rendered page preview, with page navigation
+and Page setup. Choose printer opens the native printer dialog; Windows
+may not display a separate native preview. Review the actual pages in
+Quick Label before continuing. Quick Label validates the design and selected printer's
 paper size before printing. If the driver refuses the label size, use
 matching stock in Page setup or configure the driver custom paper size.
 If no printers are available, add or enable one in OS printer settings. Disable fit-to-page or scaling in the printer driver.

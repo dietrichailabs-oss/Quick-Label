@@ -50,6 +50,23 @@ def _font_text(painter, e, rect, value, points=None):
     finally:
         painter.restore()
 
+def code_palette(e):
+    """Opaque light quiet zones and dark marks; no silent color overrides.
+
+    This is a conservative digital contrast guard, not a physical scanner
+    certification. Colored stock and red-light laser readers need real tests.
+    """
+    foreground=QColor(e.foreground)
+    background=QColor(e.background if e.filled else '#ffffff')
+    def luminance(color):
+        def linear(c): return c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4
+        return sum(weight*linear(value) for weight,value in
+                   zip((.2126,.7152,.0722),(color.redF(),color.greenF(),color.blueF())))
+    light,dark=luminance(background),luminance(foreground)
+    if light<.45 or dark>.18 or (light+.05)/(dark+.05)<4.5:
+        raise ValueError('Codes need dark foreground and light background with strong contrast')
+    return foreground,background
+
 def code_geometry(e):
     """Conservative initial geometry guard, not a certification of scanability."""
     if e.kind == 'barcode':
@@ -70,7 +87,7 @@ def code_geometry(e):
 def _draw_element(p, e):
     r = QRectF(0, 0, e.width, e.height)
     p.setClipRect(r, Qt.ClipOperation.IntersectClip)
-    if e.filled:
+    if e.filled and e.kind not in ('barcode','qr'):
         p.fillRect(r, QColor(e.background))
     pen = QPen(QColor(e.foreground))
     pen.setWidthF(0.25)
@@ -95,25 +112,27 @@ def _draw_element(p, e):
         p.drawLine(QPointF(0,e.height/2), QPointF(e.width,e.height/2))
     elif e.kind == 'barcode':
         data,w,h,caption = code_geometry(e)
-        # Barcode quiet zones must remain opaque white.
-        p.fillRect(r, QColor('white'))
+        # Quiet zones remain opaque and use the selected light background.
+        foreground,background=code_palette(e)
+        p.fillRect(r, background)
         p.setRenderHint(QPainter.RenderHint.Antialiasing,False)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor('black'))
+        p.setBrush(foreground)
         x0,y0=(e.width-w)/2,(e.height-h-caption)/2
         for x,y,bw,bh in data:
             p.drawRect(QRectF(x0+x,y0+y,bw,bh))
         from dataclasses import replace
-        label = replace(e, align='center', foreground='#000000')
+        label = replace(e, align='center')
         _font_text(p,label,QRectF(0,(e.height+h-caption)/2,e.width,caption),e.text)
     elif e.kind == 'qr':
         matrix,size = code_geometry(e)
         x,y = (e.width-size)/2,(e.height-size)/2
         module = size/len(matrix)
-        p.fillRect(r,QColor('white'))
+        foreground,background=code_palette(e)
+        p.fillRect(r,background)
         p.setRenderHint(QPainter.RenderHint.Antialiasing,False)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor('black'))
+        p.setBrush(foreground)
         # Coalesce contiguous modules to reduce seams and vector objects.
         for row, bits in enumerate(matrix):
             start = None
@@ -149,7 +168,8 @@ def preflight(doc):
     doc.validate()
     for n,e in enumerate(doc.elements,1):
         try:
-            if e.kind in ('barcode','qr'): code_geometry(e)
+            if e.kind in ('barcode','qr'):
+                code_geometry(e); code_palette(e)
             # Do not silently crop rotated objects at the physical label edge.
             bounds=element_transform(e).mapRect(QRectF(0,0,e.width,e.height))
             if (bounds.left() < -0.001 or bounds.top() < -0.001 or

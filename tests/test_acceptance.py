@@ -226,6 +226,50 @@ class AcceptanceTests(unittest.TestCase):
                     w.undo(); self.assertTrue(w.doc.elements[0].filled)
                 finally:
                     w.saved=w.doc.dumps(); w.close()
+    def test_apply_qr_fill_changes_actual_rendered_pixels(self):
+        from quick_label.render import raster_page
+        with tempfile.TemporaryDirectory() as td:
+            w=Window(native_frame=True,library_root=td)
+            try:
+                w.show(); w.add('qr'); w.background.setText('#24ff19'); w.filled.setChecked(True)
+                w.right_scroll.ensureWidgetVisible(w.apply_element_btn); self.app.processEvents()
+                QTest.mouseClick(w.apply_element_btn,Qt.MouseButton.LeftButton)
+                e=w.doc.elements[0]; self.assertTrue(e.filled)
+                sheet=single_sheet(w.doc)
+                image=raster_page(sheet,pages_for([w.doc],sheet)[0],300)
+                self.assertEqual(image.pixelColor(round((e.x+1)*300/25.4),round((e.y+1)*300/25.4)).name(),'#24ff19')
+                self.assertEqual(e.rotation,0)
+                w.background.setText('#000000')
+                with patch.object(w,'error') as error:
+                    QTest.mouseClick(w.apply_element_btn,Qt.MouseButton.LeftButton)
+                    error.assert_called_once()
+                self.assertEqual(w.doc.elements[0].background,'#24ff19')
+            finally:
+                w.saved=w.doc.dumps(); w.close()
+    def test_print_preview_pages_and_cancel(self):
+        from quick_label import output_ui
+        from PySide6.QtWidgets import QDialog
+        first=Document(100,50,elements=[Element(kind='rectangle',x=4,y=4,width=15,height=15,filled=True,background='#24ff19')])
+        second=Document(100,50)
+        sheet=single_sheet(first)
+        dlg=output_ui.PrintPreviewDialog(None,sheet,[first,second],print_mode=True)
+        try:
+            dlg.show(); self.app.processEvents()
+            self.assertEqual(dlg.page.maximum(),2)
+            self.assertFalse(dlg.image.pixmap().isNull())
+            self.assertNotEqual(dlg.image.pixmap().toImage(),dlg.image.pixmap().toImage().copy(0,0,1,1))
+            self.assertEqual(dlg.image.pixmap().toImage().pixelColor(round(dlg.image.pixmap().width()*.10),round(dlg.image.pixmap().height()*.20)).name(),'#24ff19')
+            dlg.page.setValue(2); self.app.processEvents()
+            self.assertEqual(dlg.image.pixmap().toImage().pixelColor(round(dlg.image.pixmap().width()*.10),round(dlg.image.pixmap().height()*.20)).name(),'#ffffff')
+            QTest.mouseClick(dlg.cancel_btn,Qt.MouseButton.LeftButton)
+            self.assertEqual(dlg.result(),QDialog.DialogCode.Rejected)
+        finally: dlg.close()
+        with patch.object(output_ui.PrintPreviewDialog,'exec',return_value=QDialog.DialogCode.Rejected),patch.object(output_ui,'print_labels') as send:
+            self.assertIsNone(output_ui.preview_and_print(None,sheet,[first,second]))
+            send.assert_not_called()
+        with patch.object(output_ui.PrintPreviewDialog,'exec',return_value=QDialog.DialogCode.Accepted),patch.object(output_ui,'print_labels',return_value='Test printer') as send:
+            self.assertEqual(output_ui.preview_and_print(None,sheet,[first,second]),'Test printer')
+            send.assert_called_once_with(None,sheet,[first,second])
     def test_invalid_project_fields(self):
         for raw in ('{"schema":1,"schema":2}', '{"schema":2,"width":1,"height":1,"background":"#ffffff","elements":[{"kind":[]}],"sheet":null}', '{"schema":2,"width":1,"height":1,"background":"#ffffff","elements":[{"barcode":[]}],"sheet":null}'):
             with self.subTest(raw=raw),self.assertRaises(ValueError): Document.loads(raw)

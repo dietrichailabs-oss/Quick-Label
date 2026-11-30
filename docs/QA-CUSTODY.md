@@ -10,12 +10,12 @@ Keep public GitHub limited to source, synthetic fixtures and sanitized evidence 
 
 Windows (PowerShell):
 ```powershell
-python packaging/stage_candidate.py --platform windows --installer packages/QuickLabel-0.1.0-dev5-Windows-x64-UNSIGNED.exe --zip packages/QuickLabel-0.1.0-dev5-Windows-x64-UNSIGNED.zip --output "D:/Private-QA/QuickLabel-Windows" --source-dir "D:/Private-QA/upstream-sources"
+python packaging/stage_candidate.py --platform windows --installer packages/QuickLabel-0.1.0-dev6-Windows-x64-UNSIGNED.exe --zip packages/QuickLabel-0.1.0-dev6-Windows-x64-UNSIGNED.zip --output "D:/Private-QA/QuickLabel-Windows" --source-dir "D:/Private-QA/upstream-sources"
 ```
 
 Linux:
 ```bash
-python packaging/stage_candidate.py --platform linux --installer 'packages/quick-label_0.1.0~dev5_amd64.deb' --output "$HOME/private-qa/QuickLabel-Linux" --source-dir "$HOME/private-qa/upstream-sources"
+python packaging/stage_candidate.py --platform linux --installer 'packages/quick-label_0.1.0~dev6_amd64.deb' --output "$HOME/private-qa/QuickLabel-Linux" --source-dir "$HOME/private-qa/upstream-sources"
 ```
 
 Replace example paths with actual authorized locations. Create the parent directory first; the output directory must not already exist. The script verifies Windows ZIP contents and Linux installed document archive entries, copies the exact bytes, records file sizes and SHA-256, and writes manifest.json with immutable source SHA. The staged files include shared README, MIT license, runtime inventory, preliminary license metadata, frozen-file inventory, exact verified Qt source archives and source manifest. No upload occurs.
@@ -44,3 +44,7 @@ Chairman approved a new 72-hour public Actions download window specifically for 
 ## Dev5 owner-reported Apply button follow-up
 
 Dev5 improves explicit Apply feedback and property panel sizing. Prior dev4 temporary upload approval does not authorize dev5. New package execution pending.
+
+## Dev6 owner-reported code fill and print preview correction
+
+Dev6 renders selected high-contrast code colors and adds an application-owned print preview before printer selection. The dev5 temporary artifact approval does not carry forward to dev6. Package execution and owner native retest pending.

@@ -1,5 +1,5 @@
 """Sheet setup, batch preview and operating-system print dialog."""
-from dataclasses import asdict
+from dataclasses import asdict,replace
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap,QPageLayout
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QFormLayout,QDialogButtonBox,
@@ -66,21 +66,61 @@ class SheetDialog(QDialog):
         except ValueError as exc: self.error.setText(str(exc)); return
         self.accept()
 
+class PrintPreviewDialog(QDialog):
+    """Application-owned preview; the OS printer dialog need not render it."""
+    def __init__(self,parent,sheet,labels,print_mode=False,allow_page_setup=True):
+        super().__init__(parent)
+        self.setWindowTitle('Quick Label — Print preview')
+        self.resize(880,760)
+        self.sheet=sheet; self.labels=labels; self.pages=pages_for(labels,sheet)
+        layout=QVBoxLayout(self)
+        self.summary=QLabel(); self.summary.setWordWrap(True); layout.addWidget(self.summary)
+        head=QHBoxLayout(); layout.addLayout(head)
+        head.addWidget(QLabel('Page'))
+        self.page=QSpinBox(); head.addWidget(self.page); head.addStretch()
+        if print_mode and allow_page_setup:
+            setup=QPushButton('Page setup…'); setup.clicked.connect(self.change_sheet); head.addWidget(setup)
+        scroll=QScrollArea(); scroll.setWidgetResizable(True); layout.addWidget(scroll,1)
+        self.image=QLabel(); self.image.setAlignment(Qt.AlignmentFlag.AlignCenter); scroll.setWidget(self.image)
+        if print_mode:
+            note=QLabel('Preview shows the actual layout at screen scale. The operating system printer dialog may not display its own preview. No pages are sent until you confirm printing.')
+            note.setWordWrap(True); layout.addWidget(note)
+        controls=QHBoxLayout(); controls.addStretch(); layout.addLayout(controls)
+        self.cancel_btn=QPushButton('Cancel' if print_mode else 'Close')
+        self.cancel_btn.clicked.connect(self.reject); controls.addWidget(self.cancel_btn)
+        if print_mode:
+            self.print_btn=QPushButton('Choose printer…'); self.print_btn.setObjectName('primary')
+            self.print_btn.clicked.connect(self.accept); controls.addWidget(self.print_btn)
+        self.page.valueChanged.connect(self.render_page)
+        self.refresh_preview()
+    def refresh_preview(self):
+        self.summary.setText(f'{self.sheet.width:g} × {self.sheet.height:g} mm · {len(self.labels)} labels · {len(self.pages)} page(s)')
+        self.page.blockSignals(True)
+        self.page.setRange(1,len(self.pages)); self.page.setValue(1)
+        self.page.setSuffix(f' / {len(self.pages)}')
+        self.page.blockSignals(False)
+        self.render_page(1)
+    def render_page(self,n):
+        dpi=min(144,max(36,int(620*25.4/max(self.sheet.width,self.sheet.height))))
+        self.image.setPixmap(QPixmap.fromImage(raster_page(self.sheet,self.pages[n-1],dpi)))
+    def change_sheet(self):
+        # Local to this print job: don't silently change saved document stock.
+        dlg=SheetDialog(replace(self.labels[0],sheet=self.sheet),self)
+        if dlg.exec()!=QDialog.DialogCode.Accepted: return
+        try:
+            sheet=dlg.sheet(); pages=pages_for(self.labels,sheet)
+        except (ValueError,OSError,RuntimeError,MemoryError) as exc:
+            QMessageBox.warning(self,'Print preview',str(exc)); return
+        self.sheet=sheet; self.pages=pages; self.refresh_preview()
+
 def preview(parent,sheet,labels):
-    pages=pages_for(labels,sheet)
-    dlg=QDialog(parent); dlg.setWindowTitle('Print layout preview (screen scaled)')
-    dlg.resize(820,760); layout=QVBoxLayout(dlg)
-    head=QHBoxLayout(); layout.addLayout(head)
-    head.addWidget(QLabel(f'{sheet.width:g} × {sheet.height:g} mm · {len(labels)} labels'))
-    page=QSpinBox(); page.setRange(1,len(pages)); page.setSuffix(f' / {len(pages)} pages'); head.addWidget(page)
-    scroll=QScrollArea(); scroll.setWidgetResizable(True); layout.addWidget(scroll)
-    image=QLabel(); image.setAlignment(Qt.AlignmentFlag.AlignCenter); scroll.setWidget(image)
-    def show(n):
-        dpi=min(120,max(36,int(650*25.4/max(sheet.width,sheet.height))))
-        image.setPixmap(QPixmap.fromImage(raster_page(sheet,pages[n-1],dpi)))
-    page.valueChanged.connect(show); show(1)
-    close=QPushButton('Close'); close.clicked.connect(dlg.accept); layout.addWidget(close)
-    dlg.exec()
+    PrintPreviewDialog(parent,sheet,labels).exec()
+
+def preview_and_print(parent,sheet,labels,allow_page_setup=True):
+    resolved=labels() if callable(labels) else labels
+    dlg=PrintPreviewDialog(parent,sheet,resolved,print_mode=True,allow_page_setup=allow_page_setup)
+    if dlg.exec()!=QDialog.DialogCode.Accepted: return None
+    return print_labels(parent,dlg.sheet,resolved)
 
 def select_printer(parent):
     """Show the native device picker before imposing custom label geometry."""

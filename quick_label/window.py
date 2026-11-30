@@ -20,8 +20,8 @@ from .canvas import Canvas
 from .chrome import TitleBar,WindowBorder
 from .branding import application_icon
 from .csv_ui import CsvDialog
-from .output_ui import SheetDialog,preview,print_labels
-from .render import export_pdf,export_png,single_sheet
+from .output_ui import SheetDialog,preview,preview_and_print
+from .render import export_pdf,export_png,single_sheet,code_palette
 from .storage import LocalLibrary
 from .qr_ui import QRDialog
 from .calibration import calibration_labels
@@ -246,7 +246,7 @@ class Window(QMainWindow):
         ef.addRow(self.apply_element_btn)
         self.apply_feedback=QLabel(); self.apply_feedback.setWordWrap(True)
         self.apply_feedback.setTextFormat(Qt.TextFormat.PlainText); ef.addRow(self.apply_feedback)
-        self.background.setToolTip('Enable Filled to show the fill color on text and shapes.')
+        self.background.setToolTip('Enable Filled to show the background color, including QR and barcodes. Codes require strong contrast.')
         self.filled.setToolTip('Enable the element background or shape fill.')
         rp.addWidget(self.element_panel)
         rp.addWidget(heading('BATCH & COPIES'))
@@ -387,7 +387,7 @@ class Window(QMainWindow):
         if self.commit_element(i,values,refresh_panel=True):
             element=self.doc.elements[i]
             message='Element settings applied.'
-            if element.kind in ('text','rectangle','circle') and not element.filled:
+            if element.kind in ('text','rectangle','circle','qr','barcode') and not element.filled:
                 message+=' Filled is off; enable it to show the fill color.'
             self.apply_feedback.setText(message)
             self.statusBar().showMessage(message,6000)
@@ -399,6 +399,7 @@ class Window(QMainWindow):
         try:
             candidate=self.snapshot()
             candidate.elements[i]=replace(candidate.elements[i],**values).validate()
+            if candidate.elements[i].kind in ('qr','barcode'): code_palette(candidate.elements[i])
             candidate.dumps()
         except (ValueError,TypeError) as exc: self.error(exc); return False
         self.doc=candidate; self.record(before)
@@ -583,7 +584,7 @@ class Window(QMainWindow):
         except (OSError,ValueError,RuntimeError,MemoryError) as exc: self.error(exc)
     def print(self):
         try:
-            printer=print_labels(self,self.current_sheet(),self.output_labels)
+            printer=preview_and_print(self,self.current_sheet(),self.output_labels)
             if printer: self.printer=printer; self.update_status()
         except (OSError,ValueError,RuntimeError,MemoryError) as exc: self.error(exc)
     def configure_qr(self):
@@ -682,7 +683,7 @@ class Window(QMainWindow):
         except (ValueError,OSError,RuntimeError,MemoryError) as exc: self.error(exc)
     def calibration_print(self):
         try:
-            sheet=self.current_sheet(); printer=print_labels(self,sheet,lambda:calibration_labels(self.doc,sheet))
+            sheet=self.current_sheet(); printer=preview_and_print(self,sheet,lambda:calibration_labels(self.doc,sheet),allow_page_setup=False)
             if printer: self.printer=printer; self.update_status()
         except (ValueError,OSError,RuntimeError,MemoryError) as exc: self.error(exc)
     def closeEvent(self,event):
