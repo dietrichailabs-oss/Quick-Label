@@ -179,7 +179,7 @@ jobs:
         id: temp_qa_authorization
         shell: bash
         env:
-          QL_APPROVED_PARENT: 1684136de9bf866fc6c333ab5bd6b0d7725084e0
+          QL_APPROVED_PARENT: 5ede706941f3383f6d0d0db6055b6ad02b008c35
           QL_PR: ${{ github.event.pull_request.number }}
           QL_BRANCH: ${{ github.event.pull_request.head.ref }}
           QL_ACTION: ${{ github.event.action }}

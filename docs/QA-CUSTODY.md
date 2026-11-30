@@ -36,3 +36,7 @@ The previous authorization commit contained malformed YAML; the correction prese
 ## Dev4 owner-reported defect correction
 
 The one-time public artifact authorization was consumed by run 46335301063 for dev3. Dev4 is a new application candidate and does not inherit that exact-source exception. Successful builds stage locally; separately authorize a successor public temporary upload or use approved private custody. No public release.
+
+## Dev4 temporary retest authorization — 2026-11-30
+
+Chairman approved a new 72-hour public Actions download window specifically for the validated dev4 QR-rotation and printer-picker fixes. The first PR #2 synchronization on engineering/ql-eng-001 whose direct parent is `5ede706941f3383f6d0d0db6055b6ad02b008c35` and whose only changes are the workflow and this custody document is authorized. The same retention and no-release restrictions apply. Later commits and reruns do not inherit approval. Existing dev3 archives remain separate; use dev4 for the focused native retest.
