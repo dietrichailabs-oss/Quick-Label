@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/dietrichailabs-oss/Quick-Label/v1.0.0/docs/banner.svg" alt="Quick Label — Dietrich AI Labs" width="100%">
+  <img src="quick-label-banner.webp" alt="Quick Label — Dietrich AI Labs" width="100%">
 </p>
 
 <p align="center">
