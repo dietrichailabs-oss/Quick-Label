@@ -270,6 +270,59 @@ class AcceptanceTests(unittest.TestCase):
         with patch.object(output_ui.PrintPreviewDialog,'exec',return_value=QDialog.DialogCode.Accepted),patch.object(output_ui,'print_labels',return_value='Test printer') as send:
             self.assertEqual(output_ui.preview_and_print(None,sheet,[first,second]),'Test printer')
             send.assert_called_once_with(None,sheet,[first,second])
+    def test_barcode_selector_all_formats_render_at_default_size(self):
+        from quick_label.codes import BARCODE_EXAMPLES
+        from quick_label.render import raster_page
+        from PySide6.QtWidgets import QMessageBox
+        from PySide6.QtCore import QBuffer,QIODevice
+        from PIL import Image
+        from io import BytesIO
+        import zxingcpp
+        with tempfile.TemporaryDirectory() as td:
+            w=Window(native_frame=True,library_root=td)
+            try:
+                w.show(); w.add('barcode')
+                # Exercise the actual editor, not just standalone sample vectors.
+                for fmt,value in BARCODE_EXAMPLES.items():
+                    with self.subTest(fmt=fmt),patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.Yes):
+                        w.barcode.setCurrentText(fmt)
+                        w.barcode_example_btn.click()
+                        self.assertEqual(w.text.toPlainText(),value)
+                        w.right_scroll.ensureWidgetVisible(w.apply_element_btn); self.app.processEvents()
+                        QTest.mouseClick(w.apply_element_btn,Qt.MouseButton.LeftButton)
+                        self.assertEqual(w.doc.elements[0].barcode,fmt)
+                        self.assertEqual(w.doc.elements[0].text,value)
+                        sheet=single_sheet(w.doc)
+                        for dpi in (203,300):
+                            im=raster_page(sheet,pages_for([w.doc],sheet)[0],dpi)
+                            buf=QBuffer(); buf.open(QIODevice.OpenModeFlag.WriteOnly); self.assertTrue(im.save(buf,'PNG'))
+                            result=zxingcpp.read_barcode(Image.open(BytesIO(bytes(buf.data()))).convert('L'))
+                            self.assertIsNotNone(result,fmt)
+                            actual=result.text
+                            if fmt=='UPC-A' and len(actual)==13 and actual.startswith('0'): actual=actual[1:]
+                            self.assertEqual(actual,value)
+            finally:
+                w.saved=w.doc.dumps(); w.close()
+    def test_barcode_type_preserves_user_data_and_check_digit(self):
+        from PySide6.QtWidgets import QMessageBox
+        with tempfile.TemporaryDirectory() as td:
+            w=Window(native_frame=True,library_root=td)
+            try:
+                w.add('barcode'); w.text.setPlainText('MY-PART'); self.assertTrue(w.apply_element())
+                with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.No):
+                    w.barcode.setCurrentText('EAN-13')
+                self.assertEqual(w.text.toPlainText(),'MY-PART')
+                with patch.object(w,'error') as error:
+                    self.assertFalse(w.apply_element()); error.assert_called_once()
+                self.assertEqual(w.doc.elements[0].barcode,'Code128')
+                self.assertEqual(w.doc.elements[0].text,'MY-PART')
+                w.text.setPlainText('400638133393')
+                self.assertTrue(w.check_digit_btn.isEnabled()); w.check_digit_btn.click()
+                self.assertEqual(w.text.toPlainText(),'4006381333931')
+                self.assertTrue(w.apply_element())
+                self.assertEqual(w.doc.elements[0].barcode,'EAN-13')
+            finally:
+                w.saved=w.doc.dumps(); w.close()
     def test_invalid_project_fields(self):
         for raw in ('{"schema":1,"schema":2}', '{"schema":2,"width":1,"height":1,"background":"#ffffff","elements":[{"kind":[]}],"sheet":null}', '{"schema":2,"width":1,"height":1,"background":"#ffffff","elements":[{"barcode":[]}],"sheet":null}'):
             with self.subTest(raw=raw),self.assertRaises(ValueError): Document.loads(raw)

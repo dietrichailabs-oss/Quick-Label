@@ -38,6 +38,9 @@ Choose Save to create a .qlabel project. More > Save As makes a copy.
 Code 128 accepts printable ASCII; Code 39 accepts supported uppercase
 characters. UPC-A, EAN-13 and EAN-8 require the complete existing number,
 including a valid check digit. Quick Label does not allocate retail IDs.
+Changing format offers a test-only example when the existing text is
+incompatible. Decline to keep your data. Use the guidance or Calculate
+check digit to complete an existing identifier body.
 Select a QR element and use Configure QR content for a URL, contact or
 Wi-Fi configuration. Wi-Fi QR content may contain a plaintext password:
 store, print and share it only as appropriate.

@@ -15,13 +15,14 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBo
 from . import __version__
 from .model import Document,Element,TEMPLATES,import_image
 from .presets import STOCK_PRESETS,design_template
-from .batch import read_csv,generate,batch_plan
+from .batch import read_csv,generate,batch_plan,TOKEN
+from .codes import BARCODE_HELP,BARCODE_EXAMPLES,RETAIL_LENGTHS,validated_value,complete_check_digit
 from .canvas import Canvas
 from .chrome import TitleBar,WindowBorder
 from .branding import application_icon
 from .csv_ui import CsvDialog
 from .output_ui import SheetDialog,preview,preview_and_print
-from .render import export_pdf,export_png,single_sheet,code_palette
+from .render import export_pdf,export_png,single_sheet,code_palette,code_geometry
 from .storage import LocalLibrary
 from .qr_ui import QRDialog
 from .calibration import calibration_labels
@@ -239,6 +240,11 @@ class Window(QMainWindow):
         ef.addRow('Style',fmt)
         self.align=QComboBox(); self.align.addItems(['left','center','right']); ef.addRow('Align',self.align)
         self.barcode=QComboBox(); self.barcode.addItems(['Code128','Code39','UPC-A','EAN-13','EAN-8']); ef.addRow('Barcode',self.barcode)
+        self.barcode_help=QLabel(); self.barcode_help.setWordWrap(True); self.barcode_help.setTextFormat(Qt.TextFormat.PlainText); ef.addRow(self.barcode_help)
+        self.barcode_example_btn=button('Use test example',self.use_barcode_example); ef.addRow(self.barcode_example_btn)
+        self.check_digit_btn=button('Calculate check digit',self.add_check_digit); ef.addRow(self.check_digit_btn)
+        self.barcode.currentTextChanged.connect(self.barcode_type_changed)
+        self.text.textChanged.connect(self.update_barcode_help)
         w,self.foreground=color_row(self); ef.addRow('Foreground',w)
         w,self.background=color_row(self); ef.addRow('Fill color',w)
         self.filled=QCheckBox('Filled'); ef.addRow(self.filled)
@@ -346,7 +352,56 @@ class Window(QMainWindow):
         self.bold.setChecked(e.bold); self.italic.setChecked(e.italic); self.align.setCurrentText(e.align)
         self.barcode.setCurrentText(e.barcode); self.barcode.setEnabled(e.kind=='barcode')
         self.qr_builder.setEnabled(e.kind=='qr')
+        self.update_barcode_help()
         self.foreground.setText(e.foreground); self.background.setText(e.background); self.filled.setChecked(e.filled)
+    def update_barcode_help(self,*_):
+        idx=self.canvas.index
+        active=0<=idx<len(self.doc.elements) and self.doc.elements[idx].kind=='barcode'
+        for widget in (self.barcode_help,self.barcode_example_btn,self.check_digit_btn):
+            widget.setVisible(active)
+        if not active: return
+        fmt=self.barcode.currentText(); value=self.text.toPlainText()
+        info=BARCODE_HELP[fmt]
+        self.check_digit_btn.setVisible(fmt in RETAIL_LENGTHS)
+        self.check_digit_btn.setEnabled(fmt in RETAIL_LENGTHS and len(value)==RETAIL_LENGTHS[fmt]-1 and value.isascii() and value.isdigit())
+        if TOKEN.search(value):
+            info+=' Mapped CSV values must satisfy this format.'
+        else:
+            try: validated_value(fmt,value)
+            except ValueError as exc: info+=' Invalid content: '+str(exc)+'. Use a test example or enter valid data.'
+            else: info+=' Content valid.'
+        self.barcode_help.setText(info)
+
+    def barcode_type_changed(self,*_):
+        self.update_barcode_help()
+        if self.loading: return
+        idx=self.canvas.index
+        if not (0<=idx<len(self.doc.elements) and self.doc.elements[idx].kind=='barcode'): return
+        # A format change never substitutes a product identifier on its own.
+        fmt=self.barcode.currentText(); value=self.text.toPlainText()
+        if TOKEN.search(value): return
+        try: validated_value(fmt,value)
+        except ValueError:
+            if QMessageBox.question(self,'Barcode format',
+                BARCODE_HELP[fmt]+'\n\nCurrent content does not match this format. Load a test-only example? Choose No to keep your data and edit it yourself.',
+                QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No)==QMessageBox.StandardButton.Yes:
+                self.text.setPlainText(BARCODE_EXAMPLES[fmt])
+
+    def use_barcode_example(self):
+        idx=self.canvas.index
+        if not (0<=idx<len(self.doc.elements) and self.doc.elements[idx].kind=='barcode'): return
+        if QMessageBox.question(self,'Test example',
+            'Replace the content in the editor with a test-only barcode example? It is not an assigned product identifier. Apply to commit it.',
+            QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)==QMessageBox.StandardButton.Yes:
+            self.text.setPlainText(BARCODE_EXAMPLES[self.barcode.currentText()])
+
+    def add_check_digit(self):
+        try: value=complete_check_digit(self.barcode.currentText(),self.text.toPlainText())
+        except ValueError as exc: self.error(exc); return
+        self.text.setPlainText(value)
+
     def drag_start(self): self.drag_before=self.snapshot()
     def drag_end(self):
         if self.drag_before is not None:
@@ -399,7 +454,12 @@ class Window(QMainWindow):
         try:
             candidate=self.snapshot()
             candidate.elements[i]=replace(candidate.elements[i],**values).validate()
-            if candidate.elements[i].kind in ('qr','barcode'): code_palette(candidate.elements[i])
+            element=candidate.elements[i]
+            if element.kind in ('qr','barcode'):
+                code_palette(element)
+                # Validate literal data and size before committing. CSV tokens
+                # are validated per generated record by output preflight.
+                if not TOKEN.search(element.text): code_geometry(element)
             candidate.dumps()
         except (ValueError,TypeError) as exc: self.error(exc); return False
         self.doc=candidate; self.record(before)

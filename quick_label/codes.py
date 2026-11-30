@@ -5,6 +5,25 @@ from reportlab.graphics.barcode import createBarcodeDrawing
 from reportlab.graphics.shapes import Group, Rect
 import qrcode
 
+BARCODE_EXAMPLES={
+    'Code128':'PART-001', 'Code39':'ABC-123', 'UPC-A':'036000291452',
+    'EAN-13':'4006381333931', 'EAN-8':'96385074',
+}
+BARCODE_HELP={
+    'Code128':'1–128 printable ASCII characters; letters, digits and punctuation.',
+    'Code39':'1–80 uppercase letters, digits, spaces or . $ / + % -',
+    'UPC-A':'12 digits including check digit; enter your existing product identifier.',
+    'EAN-13':'13 digits including check digit; enter your existing product identifier.',
+    'EAN-8':'8 digits including check digit; enter your existing product identifier.',
+}
+RETAIL_LENGTHS={'UPC-A':12,'EAN-13':13,'EAN-8':8}
+
+def complete_check_digit(fmt,body):
+    """Calculate only the check digit of a user-supplied identifier body."""
+    if fmt not in RETAIL_LENGTHS or not isinstance(body,str) or not re.fullmatch(r'[0-9]+',body) or len(body)!=RETAIL_LENGTHS[fmt]-1:
+        raise ValueError('Enter exactly the identifier digits before the check digit.')
+    return body+gtin_check(body)
+
 def gtin_check(body):
     if not re.fullmatch(r'[0-9]+',body): raise ValueError('GTIN requires ASCII digits')
     return str((-sum(int(c)*(3 if i%2==0 else 1) for i,c in enumerate(reversed(body))))%10)
