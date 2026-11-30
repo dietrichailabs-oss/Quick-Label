@@ -2,7 +2,7 @@
 
 **Status: HOLD. This is a procedure, not QA_READY.**
 
-Keep public GitHub limited to source, synthetic fixtures and sanitized evidence by default. The Chairman requested expiring test installers. CI supports a three-day custody artifact on private repositories, or a one-commit public-repository exception only with explicit approval of public visibility. No GitHub Releases assets or tags. Public artifacts are downloadable by signed-in readers during retention; expiry does not revoke downloaded copies.
+Keep public GitHub limited to source, synthetic fixtures and sanitized evidence by default. The Chairman requested expiring test installers. The Chairman granted standing approval on 2026-11-30 for three-day public Actions test downloads on the designated same-repository engineering PR #2 and engineering/ql-eng-001 branch, after successful regression and per-platform package verification. No GitHub Releases assets or tags. Public artifacts are downloadable by signed-in readers during retention; expiry does not revoke downloaded copies.
 
 1. Build and test the exact checked-out commit on each authorized platform. The native installers and Windows ZIP must pass all engineering package checks. If an installer is signed afterward, recreate the ZIP from those exact signed bytes and repeat applicable package tests; do not reuse the unsigned hash.
 2. On each build machine, select a restricted local directory outside the repository. Keep the entire staged folder with access restricted to Engineering/QA. Do not stage into an auto-synced or publicly shared directory.
@@ -20,31 +20,15 @@ python packaging/stage_candidate.py --platform linux --installer 'packages/quick
 
 Replace example paths with actual authorized locations. Create the parent directory first; the output directory must not already exist. The script verifies Windows ZIP contents and Linux installed document archive entries, copies the exact bytes, records file sizes and SHA-256, and writes manifest.json with immutable source SHA. The staged files include shared README, MIT license, runtime inventory, preliminary license metadata, frozen-file inventory, exact verified Qt source archives and source manifest. No upload occurs.
 
-4. Compare source SHA between Windows/Linux manifests. Preserve the test logs with the candidate and provide QA the exact bytes via an authorized nonpublic channel. Recalculate every hash on receipt. Do not label an ephemeral historical CI checksum as a retained artifact.
+4. Compare source SHA between Windows/Linux manifests. Preserve the test logs with the candidate and provide QA the exact bytes via the approved temporary Actions artifacts or an authorized nonpublic channel. Recalculate every hash on receipt. Do not label an ephemeral historical CI checksum as a retained artifact.
 5. Complete native OS/physical printer checks, licensing/source obligations and engineering acceptance. Only then post the routing-header handoff in issue #1. No public release until independent QA and Chairman approval.
 
 ## Temporary hosted custody
 
-After the complete package job passes, an authorized Actions artifact retains the exact staged directory for three days: the Windows EXE/ZIP or Linux DEB, shared README/license, manifest, inventory and pinned upstream source archives. Artifact names identify the source SHA, OS and run attempt. No executable expiration, remote kill switch, credentials or telemetry are added. On a public repository the upload is disabled unless repository Actions variable `QL_TEMP_QA_APPROVED_SHA` equals the exact approved PR source commit SHA. This is not automatic release approval; confirm public visibility and applicable redistribution obligations before enabling the exception. Private repository runs do not need this variable. Download the entire staging artifact before expiry; retain the exact checked hashes and test logs locally. Do not publish from an expired or reconstructed artifact. Without authorization the runner staging remains disposable.
+After the complete package job passes, an authorized Actions artifact retains the exact staged directory for three days: the Windows EXE/ZIP or Linux DEB, shared README/license, manifest, inventory and pinned upstream source archives. Artifact names identify the source SHA, OS and run attempt. No executable expiration, remote kill switch, credentials or telemetry are added. The standing approval is limited to this repository's PR #2, engineering/ql-eng-001, same-repository head, and successful package jobs. No per-commit confirmation or Actions variable is needed. The workflow retains only the verified custody directory. A failed platform does not upload; a successful platform may be available before its counterpart. This is not automatic release approval; applicable redistribution obligations still apply. Download the entire staging artifact before expiry; retain the exact checked hashes and test logs locally. Do not publish from an expired or reconstructed artifact. Without authorization the runner staging remains disposable.
 
-## Chairman-approved one-time public QA transfer
+## Standing temporary QA upload authorization — 2026-11-30
 
-The Chairman explicitly approved 72-hour public Actions downloads. The first PR #2 synchronization on engineering/ql-eng-001 whose direct parent is `1684136de9bf866fc6c333ab5bd6b0d7725084e0` and whose only changes are the workflow and this custody document is authorized. Later commits, other branches and rerun attempts do not inherit this exception. The existing exact-SHA repository variable mechanism is available for separately approved subsequent transfers. Temporary artifacts contain only the engineered package and sanitized custody files; no private data or signing keys. No formal release approval is implied. The exact downloaded bytes must be retained and independently verified before final publication.
+The Chairman expressly superseded the previous dev3–dev5 single-candidate approvals: automatically retain every successfully built and tested successor from the designated engineering lane for three days, including dev6. Both desktop regression jobs must succeed before packaging; each package job must finish its installer, integrity, source, and custody checks before its upload. Artifacts remain public during the retention period and include only sanitized engineering packages and custody records. Never include owner screenshots, private labels, user/device data, credentials, signing keys, or arbitrary workspaces.
 
-The previous authorization commit contained malformed YAML; the correction preserves the exact same application source and three-day retention policy. No artifact was generated by the malformed workflow.
-
-## Dev4 owner-reported defect correction
-
-The one-time public artifact authorization was consumed by run 46335301063 for dev3. Dev4 is a new application candidate and does not inherit that exact-source exception. Successful builds stage locally; separately authorize a successor public temporary upload or use approved private custody. No public release.
-
-## Dev4 temporary retest authorization — 2026-11-30
-
-Chairman approved a new 72-hour public Actions download window specifically for the validated dev4 QR-rotation and printer-picker fixes. The first PR #2 synchronization on engineering/ql-eng-001 whose direct parent is `5ede706941f3383f6d0d0db6055b6ad02b008c35` and whose only changes are the workflow and this custody document is authorized. The same retention and no-release restrictions apply. Later commits and reruns do not inherit approval. Existing dev3 archives remain separate; use dev4 for the focused native retest.
-
-## Dev5 owner-reported Apply button follow-up
-
-Dev5 improves explicit Apply feedback and property panel sizing. Prior dev4 temporary upload approval does not authorize dev5. New package execution pending.
-
-## Dev6 owner-reported code fill and print preview correction
-
-Dev6 renders selected high-contrast code colors and adds an application-owned print preview before printer selection. The dev5 temporary artifact approval does not carry forward to dev6. Package execution and owner native retest pending.
+No release/tag/main merge is authorized. Do not mark QA_READY or a release pass merely because an artifact exists. Native desktop, physical printing, full third-party redistribution obligations and independent QA remain separate acceptance gates. Verify actual artifact availability and expiry before giving download links. Retain the exact downloaded bytes before expiry if needed.

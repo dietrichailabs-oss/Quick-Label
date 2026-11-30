@@ -174,27 +174,10 @@ jobs:
         shell: bash
         run: |
           python -c "import json; a=json.load(open('build/runtime-metadata.json')); print(*[(x['name'],x['version'],x['license_expression'] or x['license_classifiers'],len(x['license_file_candidates'])) for x in a],sep='\\n')"
-      # One-time, Chairman-approved temporary QA transfer.
-      - name: Verify one-time Chairman temporary upload authorization
-        id: temp_qa_authorization
-        shell: bash
-        env:
-          QL_APPROVED_PARENT: d711342b96531e550162cab2d73c3e1e0d8b3202
-          QL_PR: ${{ github.event.pull_request.number }}
-          QL_BRANCH: ${{ github.event.pull_request.head.ref }}
-          QL_ACTION: ${{ github.event.action }}
-          QL_ATTEMPT: ${{ github.run_attempt }}
-        run: |
-          approved=false
-          expected=".github/workflows/core.yml"
-          changed="$(git diff --name-only "$QL_APPROVED_PARENT" HEAD | sort)"
-          if [[ "$QL_PR" == 2 && "$QL_BRANCH" == engineering/ql-eng-001 && "$QL_ACTION" == synchronize && "$QL_ATTEMPT" == 1 ]] && [[ "$(git rev-parse HEAD^)" == "$QL_APPROVED_PARENT" ]] && [[ "$changed" == "$expected" ]]; then
-            approved=true
-          fi
-          echo "approved=$approved" >> "$GITHUB_OUTPUT"
-          echo "One-time temporary QA upload authorized: $approved"
+      # Standing Chairman approval: temporary test archives on this exact
+      # repository's engineering PR/branch only. Never publish release assets.
       - name: Retain temporary QA candidate (72 hours)
-        if: success() && (github.event.repository.private == true || vars.QL_TEMP_QA_APPROVED_SHA == github.event.pull_request.head.sha || steps.temp_qa_authorization.outputs.approved == 'true')
+        if: success() && github.repository == 'dietrichailabs-oss/Quick-Label' && github.event_name == 'pull_request' && github.event.pull_request.number == 2 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'engineering/ql-eng-001'
         uses: actions/upload-artifact@v4
         with:
           name: QuickLabel-QA-UNRELEASED-${{ runner.os }}-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}

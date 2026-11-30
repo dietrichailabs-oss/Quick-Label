@@ -1,6 +1,6 @@
 # Engineering packages — not for distribution
 
-These build recipes produce unsigned Windows x64 Inno Setup installers and Ubuntu 24.04-based amd64 Debian packages. Both are development-only. No GitHub release or tag is created. CI logs package SHA-256; by default binaries remain on the disposable runner. A gated three-day Actions artifact is available for authorized QA custody; see [QA-CUSTODY.md](QA-CUSTODY.md).
+These build recipes produce unsigned Windows x64 Inno Setup installers and Ubuntu 24.04-based amd64 Debian packages. Both are development-only. No GitHub release or tag is created. CI logs package SHA-256 and automatically retains successfully verified packages from the designated engineering PR as three-day temporary Actions artifacts under standing Chairman approval; see [QA-CUSTODY.md](QA-CUSTODY.md).
 
 ## Build
 
@@ -14,7 +14,7 @@ The Chairman approved MIT for original Quick Label code; the license is included
 
 ## Acceptance hardening checkpoint
 
-The app depends on PySide6 Essentials rather than the full Qt umbrella package; unused WebEngine and Qt PDF components are excluded from the frozen build. Version constraints in requirements-engineering.txt reproduce the versions observed in the prior CI run but are not a complete hash-locked reproducible build. `packaging/inventory.py collect` records dependency metadata and wheel license-file candidates; `packaging/inventory.py frozen` hashes each frozen file and rejects selected unused Qt modules. The packaging recipes include the preliminary metadata and copied notices. This is not a license clearance or a complete native component SBOM. See [DISTRIBUTION-REVIEW.md](DISTRIBUTION-REVIEW.md). Hosted CI now explicitly checks out the source head rather than the synthetic PR merge commit. Linux additionally attempts an installed smoke test in a disconnected network namespace. No package upload occurs without the custody gate.
+The app depends on PySide6 Essentials rather than the full Qt umbrella package; unused WebEngine and Qt PDF components are excluded from the frozen build. Version constraints in requirements-engineering.txt reproduce the versions observed in the prior CI run but are not a complete hash-locked reproducible build. `packaging/inventory.py collect` records dependency metadata and wheel license-file candidates; `packaging/inventory.py frozen` hashes each frozen file and rejects selected unused Qt modules. The packaging recipes include the preliminary metadata and copied notices. This is not a license clearance or a complete native component SBOM. See [DISTRIBUTION-REVIEW.md](DISTRIBUTION-REVIEW.md). Hosted CI now explicitly checks out the source head rather than the synthetic PR merge commit. Linux additionally attempts an installed smoke test in a disconnected network namespace. Only successful designated engineering package jobs upload their verified custody folders.
 
 ## Chairman packaging directive
 
@@ -32,4 +32,4 @@ Run 46322385718 exposed the frozen Windows startup assertion: measured minimum w
 
 ## Local custody
 
-Use the verified staging procedure in [QA-CUSTODY.md](QA-CUSTODY.md). CI stages into a disposable local folder; the gated artifact step may retain that exact folder for 72 hours. QA must download and preserve the exact bytes before expiry.
+Use the verified staging procedure in [QA-CUSTODY.md](QA-CUSTODY.md). CI stages into a disposable local folder; the approved artifact step automatically retains that exact folder for 72 hours after each successful designated engineering package job. QA must download and preserve the exact bytes before expiry.
