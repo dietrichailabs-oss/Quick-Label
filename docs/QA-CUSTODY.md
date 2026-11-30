@@ -10,12 +10,12 @@ Keep public GitHub limited to source, synthetic fixtures and sanitized evidence 
 
 Windows (PowerShell):
 ```powershell
-python packaging/stage_candidate.py --platform windows --installer packages/QuickLabel-0.1.0-dev6-Windows-x64-UNSIGNED.exe --zip packages/QuickLabel-0.1.0-dev6-Windows-x64-UNSIGNED.zip --output "D:/Private-QA/QuickLabel-Windows" --source-dir "D:/Private-QA/upstream-sources"
+python packaging/stage_candidate.py --platform windows --installer packages/QuickLabel-1.0.0-Windows-x64-UNSIGNED.exe --zip packages/QuickLabel-1.0.0-Windows-x64-UNSIGNED.zip --output "D:/Private-QA/QuickLabel-Windows" --source-dir "D:/Private-QA/upstream-sources"
 ```
 
 Linux:
 ```bash
-python packaging/stage_candidate.py --platform linux --installer 'packages/quick-label_0.1.0~dev6_amd64.deb' --output "$HOME/private-qa/QuickLabel-Linux" --source-dir "$HOME/private-qa/upstream-sources"
+python packaging/stage_candidate.py --platform linux --installer 'packages/quick-label_1.0.0_amd64.deb' --output "$HOME/private-qa/QuickLabel-Linux" --source-dir "$HOME/private-qa/upstream-sources"
 ```
 
 Replace example paths with actual authorized locations. Create the parent directory first; the output directory must not already exist. The script verifies Windows ZIP contents and Linux installed document archive entries, copies the exact bytes, records file sizes and SHA-256, and writes manifest.json with immutable source SHA. The staged files include shared README, MIT license, runtime inventory, preliminary license metadata, frozen-file inventory, exact verified Qt source archives and source manifest. No upload occurs.
@@ -32,3 +32,7 @@ After the complete package job passes, an authorized Actions artifact retains th
 The Chairman expressly superseded the previous dev3–dev5 single-candidate approvals: automatically retain every successfully built and tested successor from the designated engineering lane for three days, including dev6. Both desktop regression jobs must succeed before packaging; each package job must finish its installer, integrity, source, and custody checks before its upload. Artifacts remain public during the retention period and include only sanitized engineering packages and custody records. Never include owner screenshots, private labels, user/device data, credentials, signing keys, or arbitrary workspaces.
 
 No release/tag/main merge is authorized. Do not mark QA_READY or a release pass merely because an artifact exists. Native desktop, physical printing, full third-party redistribution obligations and independent QA remain separate acceptance gates. Verify actual artifact availability and expiry before giving download links. Retain the exact downloaded bytes before expiry if needed.
+
+## 1.0.0 release candidate
+
+The public test custody archive contains the unsigned candidate, two-member Windows ZIP, EULA and MIT license, verified manifests, and the Windows local signing script. The owner signs locally using the existing Dietrich AI Labs certificate; no signing credentials enter GitHub. See PACKAGING.md. Preserve the signed installer and release ZIP with their new hashes; signing changes the artifact identity. Do not publish the temporary unsigned candidate as the official release.

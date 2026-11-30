@@ -12,8 +12,8 @@ class CustodyTests(unittest.TestCase):
             exe=root/'Setup.exe'; exe.write_bytes(b'MZsynthetic')
             guide=root/'guide.txt'; guide.write_text('Shared instructions',encoding='utf-8')
             lic=root/'LICENSE'; lic.write_text('MIT fixture',encoding='utf-8')
-            archive=root/'Setup.zip'; build(exe,archive,guide,lic)
-            files=verify_windows(exe,archive,guide,lic)
+            archive=root/'Setup.zip'; build(exe,archive,guide)
+            files=verify_windows(exe,archive,guide)
             out=root/'custody'
             manifest=stage(out,'windows',files,guide,lic,'a'*40)
             self.assertFalse(manifest['public_release_authorized'])
@@ -27,14 +27,14 @@ class CustodyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td); exe=root/'Setup.exe'; exe.write_bytes(b'MZfirst')
             guide=root/'guide.txt'; guide.write_text('Guide'); lic=root/'LICENSE'; lic.write_text('MIT')
-            archive=root/'Setup.zip'; build(exe,archive,guide,lic)
+            archive=root/'Setup.zip'; build(exe,archive,guide)
             exe.write_bytes(b'MZchanged')
             with self.assertRaisesRegex(ValueError,'mismatch'):
-                verify_windows(exe,archive,guide,lic)
+                verify_windows(exe,archive,guide)
             exe.write_bytes(b'MZfirst')
             with zipfile.ZipFile(archive,'a') as z: z.writestr('extra.txt','unexpected')
             with self.assertRaisesRegex(ValueError,'exactly'):
-                verify_windows(exe,archive,guide,lic)
+                verify_windows(exe,archive,guide)
     def test_reject_invalid_source(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td); guide=root/'guide'; guide.write_text('Guide'); lic=root/'LICENSE'; lic.write_text('MIT')

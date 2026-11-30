@@ -4,7 +4,9 @@ Dietrich AI Labs
 1. INSTALL
 Windows:
 Extract All from the ZIP into a normal folder. Run the included setup EXE.
-Follow the installer prompts, then open Quick Label from the Start menu.
+Review and accept the EULA in the setup wizard, then open Quick Label
+from the Start menu. The installer contains the EULA, MIT license and
+third-party notices. The ZIP contains only the setup EXE and this guide.
 Linux (Ubuntu/Lubuntu amd64):
 Open a terminal in the folder containing the downloaded .deb package.
 Run the following, replacing the example filename with the exact name
@@ -105,7 +107,13 @@ calibration offsets and the installed printer driver.
 8. PRIVACY AND LICENSE
 Quick Label works locally without mandatory accounts, telemetry or
 cloud processing. Original Dietrich AI Labs code is MIT licensed.
-See the installed license and third-party notices.
+See the installed EULA.txt, MIT license and third-party notices.
+On Linux the EULA is in /usr/share/doc/quick-label/EULA.txt.
+The EULA does not restrict your applicable open-source license rights.
+Windows release installers use the Publisher's self-signed certificate.
+Windows may warn that the publisher is not trusted on a new computer;
+self-signing is not a public CA or SmartScreen reputation guarantee.
+Verify the official published hashes before installing.
 Project and issue tracker:
 https://github.com/dietrichailabs-oss/Quick-Label
 

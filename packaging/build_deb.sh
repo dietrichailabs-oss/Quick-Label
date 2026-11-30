@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version='0.1.0~dev7'
+version='1.0.0'
 test "$(dpkg --print-architecture)" = amd64
 test -x dist/QuickLabel/QuickLabel
 stage="$(mktemp -d)"
@@ -14,6 +14,7 @@ install -m 644 packaging/quick-label.desktop "$stage/usr/share/applications/quic
 install -m 644 packaging/quick-label.svg "$stage/usr/share/icons/hicolor/scalable/apps/quick-label.svg"
 install -m 644 packaging/README.txt "$stage/usr/share/doc/quick-label/README.txt"
 install -m 644 LICENSE "$stage/usr/share/doc/quick-label/copyright"
+install -m 644 EULA.txt "$stage/usr/share/doc/quick-label/EULA.txt"
 install -m 644 build/runtime-inventory.txt "$stage/usr/share/doc/quick-label/runtime-inventory.txt"
 install -m 644 build/runtime-metadata.json "$stage/usr/share/doc/quick-label/runtime-metadata.json"
 cp -a build/third-party-notices "$stage/usr/share/doc/quick-label/third-party-notices"
@@ -34,4 +35,4 @@ Description: Quick Label offline desktop label designer (engineering build)
  Development-only package; no production compatibility certification.
 EOF
 # No maintainer scripts modify user documents, templates or settings.
-dpkg-deb --root-owner-group --build "$stage" "packages/quick-label_0.1.0~dev7_amd64.deb"
+dpkg-deb --root-owner-group --build "$stage" "packages/quick-label_1.0.0_amd64.deb"

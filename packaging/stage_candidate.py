@@ -25,21 +25,22 @@ def checked_regular(path):
         raise ValueError(f'Expected nonempty regular file: {path.name}')
     return path
 
-def verify_windows(installer,archive,readme,license_file):
-    installer,archive,readme,license_file=map(checked_regular,(installer,archive,readme,license_file))
-    expected={installer.name:digest(installer),'README.txt':digest(readme),'LICENSE.txt':digest(license_file)}
+def verify_windows(installer,archive,readme):
+    installer,archive,readme=map(checked_regular,(installer,archive,readme))
+    expected={installer.name:digest(installer),'README.txt':digest(readme)}
     with zipfile.ZipFile(archive) as z:
         if sorted(z.namelist())!=sorted(expected):
-            raise ValueError('Windows archive must contain exactly setup EXE, README and LICENSE')
+            raise ValueError('Windows archive must contain exactly setup EXE and README')
         for name,sha in expected.items():
             with z.open(name) as stream:
                 if hash_stream(stream)!=sha: raise ValueError(f'Archive content mismatch: {name}')
     return [installer,archive]
 
-def verify_deb(package,readme,license_file):
-    package,readme,license_file=map(checked_regular,(package,readme,license_file))
+def verify_deb(package,readme,license_file,eula_file):
+    package,readme,license_file,eula_file=map(checked_regular,(package,readme,license_file,eula_file))
     expected={'usr/share/doc/quick-label/README.txt':digest(readme),
-              'usr/share/doc/quick-label/copyright':digest(license_file)}
+              'usr/share/doc/quick-label/copyright':digest(license_file),
+              'usr/share/doc/quick-label/EULA.txt':digest(eula_file)}
     seen=set()
     # Inspect archive without extracting files or executing package scripts.
     proc=subprocess.Popen(['dpkg-deb','--fsys-tarfile',str(package)],stdout=subprocess.PIPE)
@@ -58,7 +59,7 @@ def verify_deb(package,readme,license_file):
     finally:
         if proc.poll() is None: proc.kill(); proc.wait()
         if proc.stdout: proc.stdout.close()
-    if seen!=set(expected): raise ValueError('Debian package missing shared README or MIT license')
+    if seen!=set(expected): raise ValueError('Debian package missing shared README, EULA or MIT license')
     return [package]
 
 def stage(output,platform,artifacts,readme,license_file,source,metadata=()):
@@ -108,10 +109,10 @@ def main():
     readme=ROOT/'packaging'/'README.txt'; license_file=ROOT/'LICENSE'
     if args.platform=='windows':
         if args.zip is None: raise ValueError('Windows ZIP required')
-        artifacts=verify_windows(args.installer,args.zip,readme,license_file)
+        artifacts=verify_windows(args.installer,args.zip,readme)
     else:
         if args.zip is not None: raise ValueError('Linux uses only the Debian package')
-        artifacts=verify_deb(args.installer,readme,license_file)
+        artifacts=verify_deb(args.installer,readme,license_file,ROOT/'EULA.txt')
     metadata=[ROOT/'build'/name for name in ('runtime-inventory.txt','runtime-metadata.json','frozen-file-inventory.json')]
     from qt_sources import SOURCES
     source_manifest=ROOT/'build'/'third-party-notices'/'qt-upstream'/'SOURCE-MANIFEST.json'
@@ -128,7 +129,8 @@ def main():
         if archive.stat().st_size!=expected['bytes'] or digest(archive)!=expected['sha256']:
             raise ValueError('Upstream archive bytes differ from pin: '+filename)
         archives.append(archive)
-    metadata.extend([source_manifest,*archives])
+    metadata.extend([source_manifest,*archives,ROOT/'EULA.txt'])
+    if args.platform=='windows': metadata.append(ROOT/'packaging'/'Sign-QuickLabel.ps1')
     manifest=stage(args.output,args.platform,artifacts,readme,license_file,source,metadata)
     print(json.dumps(manifest,indent=2))
     print('Local engineering custody verified; no upload performed.')

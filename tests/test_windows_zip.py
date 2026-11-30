@@ -17,11 +17,11 @@ class WindowsZipTests(unittest.TestCase):
             readme=root/'guide.txt'; readme.write_text('Install and print.',encoding='utf-8')
             license_file=root/'LICENSE'; license_file.write_text('MIT test',encoding='utf-8')
             output=root/'QuickLabel-Windows.zip'
-            hashes=module.build(exe,output,readme,license_file)
+            hashes=module.build(exe,output,readme)
             self.assertEqual(hashes['installer'],module.digest(exe))
             self.assertEqual(hashes['zip'],module.digest(output))
             with zipfile.ZipFile(output) as archive:
-                self.assertEqual(sorted(archive.namelist()),['LICENSE.txt','QuickLabel-Setup.exe','README.txt'])
+                self.assertEqual(sorted(archive.namelist()),['QuickLabel-Setup.exe','README.txt'])
                 self.assertEqual(archive.read(exe.name),exe.read_bytes())
                 self.assertEqual(archive.read('README.txt'),readme.read_bytes())
             self.assertEqual(sorted(x.name for x in root.glob('*.zip')),[output.name])
@@ -32,9 +32,9 @@ class WindowsZipTests(unittest.TestCase):
             readme=root/'guide.txt'; readme.write_text('guide',encoding='utf-8')
             license_file=root/'LICENSE'
             output=root/'QuickLabel-Windows.zip'
-            with self.assertRaises(ValueError): module.build(exe,output,readme,license_file)
-            exe.write_bytes(b'MZsynthetic installer')
-            with self.assertRaises(ValueError): module.build(exe,output,readme,license_file)
+            with self.assertRaises(ValueError): module.build(exe,output,readme)
+            exe.write_bytes(b'MZsynthetic installer'); readme.unlink()
+            with self.assertRaises(ValueError): module.build(exe,output,readme)
             self.assertFalse(output.exists())
 
 if __name__=='__main__': unittest.main()
