@@ -74,8 +74,14 @@ def button(text,slot,primary=False):
     b.clicked.connect(slot)
     return b
 
+class PropertySpinBox(QDoubleSpinBox):
+    """Use typing or arrow buttons to edit; wheel events scroll the panel."""
+    def wheelEvent(self,event):
+        event.ignore()
+
 def spin(lo,hi,decimals=2):
-    box=QDoubleSpinBox(); box.setRange(lo,hi); box.setDecimals(decimals); return box
+    box=PropertySpinBox(); box.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+    box.setRange(lo,hi); box.setDecimals(decimals); return box
 
 def integer(lo,hi,value=1):
     box=QSpinBox(); box.setRange(lo,hi); box.setValue(value); return box
@@ -240,7 +246,8 @@ class Window(QMainWindow):
         row=QHBoxLayout(); row.addWidget(button('Records',self.choose_records)); row.addWidget(button('Clear CSV',self.clear_csv)); rp.addLayout(row)
         form=QFormLayout(); rp.addLayout(form)
         self.field=QComboBox(); self.field.addItem('Sequence {{#}}','#'); form.addRow('CSV field',self.field)
-        form.addRow(button('Insert field token',self.insert_field))
+        self.insert_field_btn=button('Insert field token',self.insert_field)
+        form.addRow(self.insert_field_btn)
         self.copies=integer(1,1000); self.sequence=integer(0,1_000_000,1)
         self.quantity=QComboBox(); self.quantity.addItem('Fixed copies',None)
         form.addRow('Quantity from CSV',self.quantity)
@@ -364,17 +371,35 @@ class Window(QMainWindow):
     def apply_element(self):
         i=self.canvas.index
         if not 0<=i<len(self.doc.elements): return
-        before=self.snapshot()
         values={k:self.mm(b.value()) if k in ('x','y','width','height') else b.value() for k,b in self.fields.items()}
         values.update(text=self.text.toPlainText(),font=self.font.currentFont().family(),bold=self.bold.isChecked(),
                       italic=self.italic.isChecked(),align=self.align.currentText(),barcode=self.barcode.currentText(),
                       foreground=self.foreground.text(),background=self.background.text(),filled=self.filled.isChecked())
-        try: e=replace(self.doc.elements[i],**values).validate()
-        except ValueError as exc: self.error(exc); return
-        candidate=self.snapshot(); candidate.elements[i]=e
-        try: candidate.dumps()
-        except (ValueError,TypeError) as exc: self.error(exc); return
-        self.doc=candidate; self.record(before); self.refresh(i)
+        self.commit_element(i,values,refresh_panel=True)
+    def commit_element(self,i,values,refresh_panel=True):
+        before=self.snapshot()
+        try:
+            candidate=self.snapshot()
+            candidate.elements[i]=replace(candidate.elements[i],**values).validate()
+            candidate.dumps()
+        except (ValueError,TypeError) as exc: self.error(exc); return False
+        self.doc=candidate; self.record(before)
+        if refresh_panel:
+            self.refresh(i)
+        else:
+            # Content operations leave all committed geometry/style unchanged
+            # and leave pending non-content edits in the editor for explicit Apply.
+            self.canvas.doc=self.doc; self.canvas.update()
+            e=self.doc.elements[i]
+            short=e.text.replace('\n',' ')[:25]
+            item=self.layers.item(i)
+            if item is not None: item.setText(f'{i+1}. {e.kind.title()} {short}')
+            self.update_status()
+        return True
+    def apply_content(self):
+        i=self.canvas.index
+        if not 0<=i<len(self.doc.elements): return False
+        return self.commit_element(i,{'text':self.text.toPlainText()},refresh_panel=False)
     def add(self,kind):
         if len(self.doc.elements)>=1000: self.error('Maximum 1,000 elements per project'); return
         before=self.snapshot()
@@ -504,7 +529,7 @@ class Window(QMainWindow):
             self.error('Fields can only be inserted into text, barcode or QR elements'); return
         token='{{'+self.field.currentData()+'}}'
         self.text.insertPlainText(token)
-        self.apply_element()
+        self.apply_content()
     def output_labels(self):
         if self.headers:
             return list(generate(self.doc,self.records,self.indices,self.copies.value(),self.sequence.value(),quantity_field=self.quantity.currentData()))
@@ -540,14 +565,14 @@ class Window(QMainWindow):
         except (OSError,ValueError,RuntimeError,MemoryError) as exc: self.error(exc)
     def print(self):
         try:
-            printer=print_labels(self,self.current_sheet(),self.output_labels())
+            printer=print_labels(self,self.current_sheet(),self.output_labels)
             if printer: self.printer=printer; self.update_status()
         except (OSError,ValueError,RuntimeError,MemoryError) as exc: self.error(exc)
     def configure_qr(self):
         if not 0<=self.canvas.index<len(self.doc.elements) or self.doc.elements[self.canvas.index].kind!='qr': return
         dlg=QRDialog(self,self.text.toPlainText())
         if dlg.exec()==QDialog.DialogCode.Accepted:
-            self.text.setPlainText(dlg.payload); self.apply_element()
+            self.text.setPlainText(dlg.payload); self.apply_content()
     def library_required(self):
         if self.library is None:
             self.error('Local library unavailable: '+str(self.library_error)); return False
@@ -639,7 +664,7 @@ class Window(QMainWindow):
         except (ValueError,OSError,RuntimeError,MemoryError) as exc: self.error(exc)
     def calibration_print(self):
         try:
-            sheet=self.current_sheet(); printer=print_labels(self,sheet,calibration_labels(self.doc,sheet))
+            sheet=self.current_sheet(); printer=print_labels(self,sheet,lambda:calibration_labels(self.doc,sheet))
             if printer: self.printer=printer; self.update_status()
         except (ValueError,OSError,RuntimeError,MemoryError) as exc: self.error(exc)
     def closeEvent(self,event):

@@ -2,12 +2,13 @@
 import os,tempfile,unittest
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 from pathlib import Path
-from PySide6.QtCore import Qt,QPoint
+from PySide6.QtCore import Qt,QPoint,QPointF
 from PySide6.QtWidgets import QApplication
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont,QWheelEvent
 from PySide6.QtPrintSupport import QPrinter
 from PySide6.QtTest import QTest
 from pypdf import PdfReader
+from unittest.mock import patch,Mock
 from quick_label.model import Document,Element
 from quick_label.render import configure_device,paint_device,pages_for,single_sheet
 from quick_label.window import Window
@@ -119,6 +120,87 @@ class AcceptanceTests(unittest.TestCase):
                             self.assertGreaterEqual(strip.horizontalScrollBar().maximum(),max(0,strip.widget().width()-strip.viewport().width()-1))
                 finally:
                     w.saved=w.doc.dumps(); w.close()
+    def test_field_token_preserves_geometry_and_pending_edits(self):
+        from dataclasses import replace
+        for kind in ('qr','barcode','text'):
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as td:
+                w=Window(native_frame=True,library_root=td)
+                try:
+                    w.add(kind); w.headers=['part']; w.records=[{'part':'SAMPLE'}]; w.indices=[0]; w.csv_refresh()
+                    w.field.setCurrentText('part')
+                    original=w.doc.elements[0]
+                    # Simulate pending values not explicitly applied, including tilt.
+                    w.fields['rotation'].setValue(-3.0)
+                    w.fields['x'].setValue(8.0)
+                    w.text.setPlainText('')
+                    w.insert_field_btn.click()
+                    expected=replace(original,text='{{part}}')
+                    self.assertEqual(w.doc.elements[0],expected)
+                    self.assertEqual(w.fields['rotation'].value(),-3.0)
+                    self.assertEqual(w.output_labels()[0].elements[0].rotation,original.rotation)
+                    # Explicit Apply still supports deliberate rotation.
+                    w.fields['rotation'].setValue(15.0)
+                    w.apply_element()
+                    self.assertEqual(w.doc.elements[0].rotation,15.0)
+                    w.insert_field_btn.click()
+                    self.assertEqual(w.doc.elements[0].rotation,15.0)
+                    w.undo(); self.assertEqual(w.doc.elements[0].rotation,15.0)
+                finally:
+                    w.saved=w.doc.dumps(); w.close()
+    def test_numeric_properties_ignore_wheel(self):
+        with tempfile.TemporaryDirectory() as td:
+            w=Window(native_frame=True,library_root=td)
+            try:
+                w.add('qr'); box=w.fields['rotation']; box.setValue(0)
+                for delta in (120,-120):
+                    event=QWheelEvent(QPointF(5,5),QPointF(5,5),QPoint(),QPoint(0,delta),
+                        Qt.MouseButton.NoButton,Qt.KeyboardModifier.NoModifier,Qt.ScrollPhase.NoScrollPhase,False)
+                    event.accept(); box.wheelEvent(event)
+                    self.assertEqual(box.value(),0)
+                    self.assertFalse(event.isAccepted())
+                box.stepUp(); self.assertGreater(box.value(),0)
+            finally:
+                w.saved=w.doc.dumps(); w.close()
+    def test_printer_picker_precedes_geometry_and_preflight(self):
+        from quick_label import output_ui
+        from PySide6.QtWidgets import QDialog,QMessageBox
+        sheet=single_sheet(Document())
+        printer=Mock(); printer.isValid.return_value=True; printer.printerName.return_value='Synthetic printer'
+        dialog=Mock(); dialog.exec.return_value=QDialog.DialogCode.Accepted
+        events=[]
+        dialog.exec.side_effect=lambda: events.append('dialog') or QDialog.DialogCode.Accepted
+        def labels():
+            events.append('labels')
+            return [Document()]
+        with patch.object(output_ui.QPrinterInfo,'availablePrinterNames',return_value=['Synthetic printer']), \
+             patch.object(output_ui,'QPrinter',return_value=printer), \
+             patch.object(output_ui,'QPrintDialog',return_value=dialog), \
+             patch.object(output_ui,'prepare_selected_printer',side_effect=lambda *args:events.append('size')), \
+             patch.object(output_ui.QMessageBox,'question',return_value=QMessageBox.StandardButton.No), \
+             patch.object(output_ui,'paint_device') as paint:
+            self.assertIsNone(output_ui.print_labels(None,sheet,labels))
+            self.assertEqual(events,['dialog','labels','size'])
+            paint.assert_not_called()
+            dialog.exec.side_effect=None
+            dialog.exec.return_value=QDialog.DialogCode.Rejected
+            events.clear()
+            self.assertIsNone(output_ui.print_labels(None,sheet,labels))
+            self.assertEqual(events,[])
+            paint.assert_not_called()
+    def test_no_printer_and_unsupported_size_fail_safely(self):
+        from quick_label import output_ui
+        from PySide6.QtCore import QRectF
+        sheet=single_sheet(Document())
+        with patch.object(output_ui.QPrinterInfo,'availablePrinterNames',return_value=[]), \
+             patch.object(output_ui,'QPrintDialog') as dialog:
+            with self.assertRaisesRegex(ValueError,'No printers'):
+                output_ui.select_printer(None)
+            dialog.assert_not_called()
+        printer=Mock(); printer.pageLayout.return_value.fullRect.return_value=QRectF(0,0,210,297)
+        with patch.object(output_ui,'configure_device',side_effect=ValueError('Device refused requested paper size')) as configure:
+            with self.assertRaisesRegex(ValueError,'No pages sent'):
+                output_ui.prepare_selected_printer(printer,sheet)
+            configure.assert_called_once_with(printer,sheet)
     def test_invalid_project_fields(self):
         for raw in ('{"schema":1,"schema":2}', '{"schema":2,"width":1,"height":1,"background":"#ffffff","elements":[{"kind":[]}],"sheet":null}', '{"schema":2,"width":1,"height":1,"background":"#ffffff","elements":[{"barcode":[]}],"sheet":null}'):
             with self.subTest(raw=raw),self.assertRaises(ValueError): Document.loads(raw)

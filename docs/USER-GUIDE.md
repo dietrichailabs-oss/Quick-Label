@@ -6,14 +6,14 @@ Quick Label is an offline label designer. This guide describes the current engin
 
 1. Select New, choose a built-in design from Templates or set custom width and height.
 2. Select Text, Barcode, QR code, Image, Rectangle, Circle or Line to add an element.
-3. Drag an element or its resize handle. Select an element in the layer list to edit precise measurements, rotation, fonts, colors and content in the properties panel. Apply the settings. Use the layer order controls, Undo and Redo.
+3. Drag an element or its resize handle. Select an element in the layer list to edit precise measurements, rotation, fonts, colors and content in the properties panel. Apply the settings. Rotation and position use typing or the arrow buttons; scrolling the properties panel does not change numeric values. Insert field token and Configure QR content change only content; apply other edits explicitly. Use the layer order controls, Undo and Redo.
 4. Save your project as a .qlabel file. Use More > Save As to keep an earlier version. A project embeds its imported image data, label design and page layout. Imported images and CSV files are not overwritten by the import process.
 
 ## Use label sheets and printers
 
 Choose a stock preset or open Page setup for single labels, Letter, A4 or custom dimensions. Verify the rows, columns, margins and gaps against the actual packaging. Enter the starting slot (one-based) on a partially used sheet. Use the calibration offset fields to move the whole grid without changing its pitch. Open Preview to inspect the generated pages (screen scale is not physical size).
 
-Use More > Calibration sheet preview, export or print to check plain paper against the real stock before printing labels. Use the matching installed printer and paper size. Avoid driver scaling or fit-to-page. Drivers may clip nonprintable margins. No universal printer compatibility is claimed.
+Use More > Calibration sheet preview, export or print to check plain paper against the real stock before printing labels. Print first opens the operating system printer selector. After selection, Quick Label checks label content and the selected driver's paper size. If the driver rejects the label size, configure matching stock in Page setup or the driver's custom paper settings; no pages are sent. If no printer is listed, add or enable it in the operating system. Use the matching installed printer and paper size. Avoid driver scaling or fit-to-page. Drivers may clip nonprintable margins. No universal printer compatibility is claimed.
 
 ## Add codes
 

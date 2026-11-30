@@ -5,7 +5,7 @@ from PySide6.QtGui import QPixmap,QPageLayout
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QFormLayout,QDialogButtonBox,
     QDoubleSpinBox,QSpinBox,QComboBox,QLabel,QScrollArea,QHBoxLayout,QPushButton,
     QMessageBox,QProgressDialog,QApplication)
-from PySide6.QtPrintSupport import QPrinter,QPrintDialog
+from PySide6.QtPrintSupport import QPrinter,QPrintDialog,QPrinterInfo
 from .layout import Sheet
 from .render import pages_for,raster_page,configure_device,paint_device,single_sheet
 
@@ -82,26 +82,46 @@ def preview(parent,sheet,labels):
     close=QPushButton('Close'); close.clicked.connect(dlg.accept); layout.addWidget(close)
     dlg.exec()
 
-def print_labels(parent,sheet,labels):
-    pages=pages_for(labels,sheet)
+def select_printer(parent):
+    """Show the native device picker before imposing custom label geometry."""
+    if not QPrinterInfo.availablePrinterNames():
+        raise ValueError('No printers are installed or available. Add or enable a printer in your operating system printer settings, then try again.')
     printer=QPrinter(QPrinter.PrinterMode.HighResolution)
-    configure_device(printer,sheet)
-    printer.setFullPage(True)
     printer.setDocName('Quick Label')
     printer.setCopyCount(1)
     dlg=QPrintDialog(printer,parent)
-    # App controls copies; don't silently honor unimplemented page-range/selection modes.
     from PySide6.QtPrintSupport import QAbstractPrintDialog
     dlg.setOptions(QAbstractPrintDialog.PrintDialogOption(0))
     if dlg.exec()!=QDialog.DialogCode.Accepted: return None
-    mm=printer.pageLayout().fullRect(QPageLayout.Unit.Millimeter)
-    if abs(mm.width()-sheet.width)>.25 or abs(mm.height()-sheet.height)>.25:
-        raise ValueError('Selected printer uses a different paper size. Set the matching size before printing.')
+    if not printer.isValid() or not printer.printerName():
+        raise ValueError('The selected printer is unavailable. Check your printer connection or driver.')
+    return printer
+
+def prepare_selected_printer(printer,sheet):
+    """Only configure the selected printer; never scale to a different size."""
+    def matches():
+        mm=printer.pageLayout().fullRect(QPageLayout.Unit.Millimeter)
+        return abs(mm.width()-sheet.width)<=.25 and abs(mm.height()-sheet.height)<=.25
+    if not matches():
+        try:
+            configure_device(printer,sheet)
+        except (ValueError,RuntimeError) as exc:
+            raise ValueError(f'The selected printer does not accept {sheet.width:g} × {sheet.height:g} mm paper. Choose matching stock in Page setup or configure a custom paper size in the printer driver. No pages sent.') from exc
     printer.setFullPage(True)
     printer.setCopyCount(1)
-    # Output at the requested size, not scaled to driver margins.
+    if not matches():
+        raise ValueError('Selected printer changed the requested paper size. No pages sent; configure matching paper or use PDF export.')
+
+def print_labels(parent,sheet,labels):
+    # Opening the printer picker is independent of CSV/label preflight.
+    # All validation still occurs before any pages are sent to the spooler.
+    printer=select_printer(parent)
+    if printer is None: return None
+    resolved=labels() if callable(labels) else labels
+    pages=pages_for(resolved,sheet)
+    prepare_selected_printer(printer,sheet)
     if QMessageBox.question(parent,'Actual size',
-        'Print using actual label dimensions? The printer may clip content outside its printable area.',
+        f'Print {len(pages)} page(s) on {printer.printerName()} at {sheet.width:g} × {sheet.height:g} mm? The printer may clip content outside its printable area.',
         QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
         return None
     progress=QProgressDialog('Sending label pages to printer…','Cancel',0,len(pages),parent)

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version='0.1.0~dev3'
+version='0.1.0~dev4'
 test "$(dpkg --print-architecture)" = amd64
 test -x dist/QuickLabel/QuickLabel
 stage="$(mktemp -d)"
@@ -34,4 +34,4 @@ Description: Quick Label offline desktop label designer (engineering build)
  Development-only package; no production compatibility certification.
 EOF
 # No maintainer scripts modify user documents, templates or settings.
-dpkg-deb --root-owner-group --build "$stage" "packages/quick-label_0.1.0~dev3_amd64.deb"
+dpkg-deb --root-owner-group --build "$stage" "packages/quick-label_0.1.0~dev4_amd64.deb"
