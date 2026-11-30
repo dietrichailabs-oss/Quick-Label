@@ -174,32 +174,22 @@ jobs:
         shell: bash
         run: |
           python -c "import json; a=json.load(open('build/runtime-metadata.json')); print(*[(x['name'],x['version'],x['license_expression'] or x['license_classifiers'],len(x['license_file_candidates'])) for x in a],sep='\\n')"
-      # Artifacts are temporary engineering custody only. Public-repo upload
-      # requires explicit one-commit authorization, never a standing bypass.
+      # One-time, Chairman-approved temporary QA transfer.
       - name: Verify one-time Chairman temporary upload authorization
         id: temp_qa_authorization
         shell: bash
         env:
-          QL_APPROVED_PARENT: dd29b356fe87071528c405e86cef194e30dacc32
+          QL_APPROVED_PARENT: 1684136de9bf866fc6c333ab5bd6b0d7725084e0
           QL_PR: ${{ github.event.pull_request.number }}
           QL_BRANCH: ${{ github.event.pull_request.head.ref }}
           QL_ACTION: ${{ github.event.action }}
           QL_ATTEMPT: ${{ github.run_attempt }}
         run: |
           approved=false
-          if [[ "$QL_PR" == 2 && "$QL_BRANCH" == engineering/ql-eng-001 && "$QL_ACTION" == synchronize && "$QL_ATTEMPT" == 1 ]] && [[ "$(git rev-parse HEAD^)" == "$QL_APPROVED_PARENT" ]]; then
-            if [[ "$(git diff --name-only "$QL_APPROVED_PARENT" HEAD | sort)" == 
-        uses: actions/upload-artifact@v4
-        with:
-          name: QuickLabel-QA-UNRELEASED-${{ runner.os }}-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/ql-custody-${{ runner.os == 'Windows' && 'windows' || 'linux' }}/*
-          if-no-files-found: error
-          retention-days: 3
-          compression-level: 0
-      # No release tags, release upload or signing credentials.
-.github/workflows/core.yml\ndocs/QA-CUSTODY.md' ]]; then
-              approved=true
-            fi
+          expected="$(printf '%s\n' '.github/workflows/core.yml' 'docs/QA-CUSTODY.md')"
+          changed="$(git diff --name-only "$QL_APPROVED_PARENT" HEAD | sort)"
+          if [[ "$QL_PR" == 2 && "$QL_BRANCH" == engineering/ql-eng-001 && "$QL_ACTION" == synchronize && "$QL_ATTEMPT" == 1 ]] && [[ "$(git rev-parse HEAD^)" == "$QL_APPROVED_PARENT" ]] && [[ "$changed" == "$expected" ]]; then
+            approved=true
           fi
           echo "approved=$approved" >> "$GITHUB_OUTPUT"
           echo "One-time temporary QA upload authorized: $approved"
